@@ -79,3 +79,11 @@ void UFightingHealthComponent::TickChallengeRefill(float DeltaSeconds, float Sec
 		UE_LOG(LogTndaFighter, Log, TEXT("Challenge refill: actor=%s hp=%d"), *GetNameSafe(GetOwner()), CurrentHealth);
 	}
 }
+
+void UFightingHealthComponent::SetStartingHealth(int32 Value)
+{
+	MaxHealth = FMath::Max(MaxHealth, 1);
+	const int32 Previous = CurrentHealth;
+	CurrentHealth = FMath::Clamp(Value, 1, MaxHealth);
+	if (Previous != CurrentHealth) { OnHealthChanged.Broadcast(this, CurrentHealth, MaxHealth); }
+}

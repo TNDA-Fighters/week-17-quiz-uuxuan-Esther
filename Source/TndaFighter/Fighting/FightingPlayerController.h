@@ -157,6 +157,8 @@ public:
 	 * 攝影機尚未啟用時回傳 false，且不修改 `OutRotation`。
 	 */
 	bool GetFightingCameraRotation(FRotator& OutRotation) const;
+	/** 以目前生命值立即同步 HUD 血條（不播受擊殘影）；挑戰開場設定 HP 後由 GameMode 呼叫。HUD 尚未建立時不做事。 */
+	void SyncBattleHUDHealth();
 
 	/**
 	 * 唯讀教學摘要與顯示狀態（Visible／Off／MultiWorld／GlobalMessagesOff／Unavailable；排除組態為 Unsupported）。

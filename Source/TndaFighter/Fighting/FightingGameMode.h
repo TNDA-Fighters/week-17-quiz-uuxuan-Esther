@@ -39,6 +39,8 @@ public:
 	ETndaChallengeMode GetActiveChallenge() const { return ActiveMatch.Challenge; }
 	/** 挑戰 3「限時血量戰」：HP 歸零回滿、出界判平手。命中結算與勝利姿勢判定都以此為準。 */
 	bool IsTimedHpBattle() const { return ActiveMatch.Challenge == ETndaChallengeMode::TimedHpBattle; }
+	/** 本局每回合的有效時限：Class Defaults 的 RoundDurationSeconds，挑戰 1「倒數加倍」時減半。遊戲速度不變。 */
+	double GetEffectiveRoundDuration() const;
 	/** 限時血量戰：受擊方離開硬直後，從 0 補滿整條血所需秒數（固定速率）。 */
 	float GetChallengeRefillSeconds() const { return ChallengeRefillSeconds; }
 	/** 每次 ROUND 開始及整場結果通知 Blueprint 從共用 DA 選 BGM；只在同步回呼期間接受交回。 */
@@ -297,6 +299,8 @@ private:
 	bool bStartupFailed = false;
 	/** InitGame 讀到的對戰模式；只在 InitGame 寫入一次。 */
 	FTndaMatchRequest ActiveMatch;
+	/** 挑戰 1「半血開局」：雙方生命值重設後把 1P 的 HP 設為 CPU 上限的一半；其他模式不做任何事。 */
+	void ApplyChallengeStartingHealth();
 	/** 限時血量戰的回滿時間（秒）；可在 BP_FightingGameMode Class Defaults 調整手感，預設 1 秒。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Challenge", meta = (ClampMin = "0.1", Units = "s"))
 	float ChallengeRefillSeconds = 1.0f;

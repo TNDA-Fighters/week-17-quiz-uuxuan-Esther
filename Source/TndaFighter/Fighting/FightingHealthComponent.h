@@ -57,6 +57,12 @@ public:
 	 */
 	void TickChallengeRefill(float DeltaSeconds, float Seconds);
 
+	/**
+	 * 挑戰 1「倒數加倍・半血開局」專用：把目前 HP 設為指定值（夾在 1～MaxHealth）並發布 OnHealthChanged。
+	 * 上限不變，所以血條比例直接反映「只剩一半」；不清預約、不改戰鬥狀態，由 GameMode 在回合重設後呼叫。
+	 */
+	void SetStartingHealth(int32 Value);
+
 	/** 生命值上限；Class Defaults 可調，最小 1，預設 100。修改後在下一次 BeginPlay 生效。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Fighting Health", meta=(ClampMin="1"))
 	int32 MaxHealth = 100;

@@ -254,6 +254,19 @@ void AFightingPlayerController::RefreshBattleHUD()
 	Mode->OnHUDStateChanged.AddUniqueDynamic(this, &AFightingPlayerController::HandleHUDStateChanged);
 }
 
+void AFightingPlayerController::SyncBattleHUDHealth()
+{
+	if (!BattleHUD) { return; }
+	if (const UFightingHealthComponent* PlayerHealth = PlayerHealthSource.Get())
+	{
+		BattleHUD->ShowHealth(true, PlayerHealth->CurrentHealth, PlayerHealth->MaxHealth, true);
+	}
+	if (const UFightingHealthComponent* CpuHealth = CpuHealthSource.Get())
+	{
+		BattleHUD->ShowHealth(false, CpuHealth->CurrentHealth, CpuHealth->MaxHealth, true);
+	}
+}
+
 void AFightingPlayerController::HandleHUDHealthChanged(UFightingHealthComponent* Source, int32 Current, int32 Maximum)
 {
 	if (!BattleHUD) { return; }

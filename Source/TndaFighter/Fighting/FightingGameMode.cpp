@@ -89,6 +89,8 @@ void AFightingGameMode::ResetRound()
 	RoundResult = FFightingRoundResult();
 	static_cast<AFightingCharacter*>(RoundPlayer)->ResetRoundCombat();
 	static_cast<AFightingCharacter*>(CpuCharacter)->ResetRoundCombat();
+	// 雙方剛補滿，挑戰 1 才在此把 1P 改為半血；每個新回合（含再來一局）都重新套用。
+	ApplyChallengeStartingHealth();
 	RoundPlayer->SetActorTransform(PlayerOpeningTransform, false, nullptr, ETeleportType::TeleportPhysics);
 	CpuCharacter->SetActorTransform(CpuOpeningTransform, false, nullptr, ETeleportType::TeleportPhysics);
 	FVector Direction = CpuCharacter->GetActorLocation() - RoundPlayer->GetActorLocation();
@@ -156,7 +158,7 @@ FFightingHUDState AFightingGameMode::GetHUDState() const
 	Snapshot.bResetPending = bResetRequested || bResetInProgress;
 	if (bStartupFailed || Snapshot.bResetPending || !bRoundInitialized || !HasValidRoundParticipants()) { return Snapshot; }
 	const FFightingRoundTimer Timer = GetRoundTimer();
-	const double Duration = GetClass()->GetDefaultObject<AFightingGameMode>()->RoundDurationSeconds;
+	const double Duration = GetEffectiveRoundDuration();
 	const bool bPreparing = RoundState == EFightingRoundState::Preparing || RoundState == EFightingRoundState::Ready;
 	Snapshot.bValid = bPreparing ? FMath::IsFinite(Duration) && Duration > 0.0 : Timer.bValid;
 	if (!Snapshot.bValid) { return Snapshot; }
@@ -358,6 +360,9 @@ void AFightingGameMode::Tick(float DeltaSeconds)
 			Flow->RevealStage();
 			if (Flow->IsFailurePresented()) { ReportStartupError(Flow->GetPreparationFailureReason()); return; }
 			bOpeningHeldForTravel = false;
+			// 從主選單進場時，角色與生命值元件的 BeginPlay（會補滿 HP）晚於開場初始化；
+			// 到揭幕這一刻所有角色都已開始遊戲，挑戰 1 的半血才不會被補滿覆蓋，畫面揭開前就是半血。
+			ApplyChallengeStartingHealth();
 			RoundDeadline = GetWorld()->GetTimeSeconds() + 5.0;
 			UE_LOG(LogTndaFighter, Log, TEXT("Stage revealed; opening preparation starts at world=%.6f"), GetWorld()->GetTimeSeconds());
 		}
@@ -401,7 +406,7 @@ void AFightingGameMode::Tick(float DeltaSeconds)
 			ReportStartupError(TEXT("READY 期滿時角色未站穩戰鬥區域，已停止開戰；請檢查場地與角色位移。"));
 			return;
 		}
-		const double Duration = GetClass()->GetDefaultObject<AFightingGameMode>()->RoundDurationSeconds;
+		const double Duration = GetEffectiveRoundDuration();
 		if (!FMath::IsFinite(Duration) || Duration <= 0.0)
 		{
 			ReportStartupError(TEXT("GameMode Class Defaults 的 Round Duration Seconds 必須為有限且大於 0 的遊戲秒數。已停止開戰；請修正設定，完整資訊見 Output Log。"));
@@ -680,6 +685,30 @@ void AFightingGameMode::FadeOutBgm()
 	}
 }
 
+double AFightingGameMode::GetEffectiveRoundDuration() const
+{
+	// 一律以 Class Defaults 為基準（與原本行為相同，Fight 期間改屬性不重算），挑戰 1 只乘上 0.5。
+	const double BaseDuration = GetClass()->GetDefaultObject<AFightingGameMode>()->RoundDurationSeconds;
+	return GetActiveChallenge() == ETndaChallengeMode::FastTimerHalfHp ? BaseDuration * 0.5 : BaseDuration;
+}
+
+void AFightingGameMode::ApplyChallengeStartingHealth()
+{
+	if (GetActiveChallenge() != ETndaChallengeMode::FastTimerHalfHp || !HasValidRoundParticipants()) { return; }
+	UFightingHealthComponent* PlayerHealth = RoundPlayer->GetHealthComponent();
+	const UFightingHealthComponent* CpuHealth = CpuCharacter->GetHealthComponent();
+	if (!IsValid(PlayerHealth) || !IsValid(CpuHealth)) { return; }
+	// 以 CPU 上限為基準取一半（至少 1）；1P 上限不變，血條一開場就只有一半。
+	PlayerHealth->SetStartingHealth(FMath::Max(1, CpuHealth->MaxHealth / 2));
+	UE_LOG(LogTndaFighter, Log, TEXT("Challenge applied: mode=FastTimerHalfHp duration=%.0f playerHp=%d/%d cpuMax=%d"),
+		GetEffectiveRoundDuration(), PlayerHealth->CurrentHealth, PlayerHealth->MaxHealth, CpuHealth->MaxHealth);
+	// 這是開場設定不是受傷：血條直接顯示半血，不播放受擊的紅色殘影動畫。
+	if (AFightingPlayerController* Controller = Cast<AFightingPlayerController>(RoundPlayer->GetController()))
+	{
+		Controller->SyncBattleHUDHealth();
+	}
+}
+
 void AFightingGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
@@ -876,6 +905,8 @@ void AFightingGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotat
 	PlayerOpeningTransform = PlayerCharacter->GetActorTransform();
 	CpuOpeningTransform = CpuCharacter->GetActorTransform();
 	bRoundInitialized = true;
+	// 第一回合：若角色已 BeginPlay（直接開 stage1 的情形）在此套用；主選單進場則由揭幕時再套用一次。
+	ApplyChallengeStartingHealth();
 	if (UTndaGameFlowSubsystem* Flow = GetGameInstance()->GetSubsystem<UTndaGameFlowSubsystem>())
 	{
 		bOpeningHeldForTravel = Flow->IsStageTravelPending();

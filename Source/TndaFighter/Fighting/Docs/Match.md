@@ -111,6 +111,14 @@ Week 15 的 `GetMatchState()` 保存 Match 身分、Player／CPU 勝場、Displa
 
 限制：1P 專屬的地面推擠沒有移植到 2P，2P 走向 1P 時只會被碰撞擋住。
 
+## 挑戰 1：倒數加倍・半血開局（第十七週實作測驗）
+
+`GetActiveChallenge() == FastTimerHalfHp` 時：
+
+- 時限：`GetEffectiveRoundDuration()` 回傳 Class Defaults 的 `RoundDurationSeconds` × 0.5（60 → 30）；開場 HUD 顯示與開戰期限都改讀它。遊戲速度（TimeDilation）不變，所以是「倒數提早歸零」而不是加速播放。
+- 半血開局：`ApplyChallengeStartingHealth()` 在第一回合初始化完成後、以及每次 `ResetRound()` 重設雙方之後，把 1P 的 HP 設為 CPU `MaxHealth` 的一半（`UFightingHealthComponent::SetStartingHealth()`）。1P 上限不變，血條一開場就只有一半；CPU 滿血。Log `Challenge applied: mode=FastTimerHalfHp duration=… playerHp=…/… cpuMax=…`。
+- KO、出界、時間到、兩勝、再來一局照一般規則；不修改任何資產。
+
 ## 挑戰 3：限時血量戰（第十七週實作測驗）
 
 主選單〈挑戰關卡 → 挑戰3 限時血量戰〉的挑戰種類由 GameFlow 帶進 stage1，`InitGame()` 存入 `ActiveMatch`，以 `GetActiveChallenge()`／`IsTimedHpBattle()` 查詢；整個 World 不變，再來一局也保留；直接開 stage1 一律為 None。

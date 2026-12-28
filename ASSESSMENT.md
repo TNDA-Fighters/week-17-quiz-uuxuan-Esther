@@ -112,7 +112,7 @@
 | 7 | `docs: fast-timer-half-hp plan 與 spec`（c2930dc） | 第 4 張的需求與規格 |
 | 8 | `feat: fast-timer-half-hp 挑戰1 倒數加倍・半血開局`（b335ad4） | 有效時限、半血開局、揭幕時套用、HUD 立即同步、文件 |
 | 9 | `docs: iron-wall plan 與 spec`（fd02b70） | 第 5 張的需求與規格 |
-| 10 | （待填）`feat: iron-wall 挑戰2 把鐵壁逼出場` | CPU 免傷、挑戰 2 拆牆、文件、spec 修訂 |
+| 10 | `feat: iron-wall 挑戰2 把鐵壁逼出場`（d6226a4） | CPU 免傷、挑戰 2 拆牆、文件、spec 修訂 |
 
 ## 驗收項目
 

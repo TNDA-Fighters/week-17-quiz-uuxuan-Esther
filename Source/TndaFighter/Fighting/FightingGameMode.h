@@ -39,6 +39,13 @@ public:
 	ETndaChallengeMode GetActiveChallenge() const { return ActiveMatch.Challenge; }
 	/** 挑戰 3「限時血量戰」：HP 歸零回滿、出界判平手。命中結算與勝利姿勢判定都以此為準。 */
 	bool IsTimedHpBattle() const { return ActiveMatch.Challenge == ETndaChallengeMode::TimedHpBattle; }
+	/** 挑戰 2「把鐵壁逼出場」：CPU 不因拳腳扣血，只能靠出界取勝。 */
+	bool IsIronWall() const { return ActiveMatch.Challenge == ETndaChallengeMode::IronWall; }
+	/**
+	 * 命中結算前決定實際扣血量：挑戰 2 且目標是本局 CPU 時回傳 0（並記 Log），其他情況原樣回傳。
+	 * 只改扣血量，Hitstun／Blockstun 仍由 DamageTable 決定，所以受擊反應照常。
+	 */
+	int32 ResolveChallengeDamage(const AFightingCharacter* Target, int32 Damage) const;
 	/** 本局每回合的有效時限：Class Defaults 的 RoundDurationSeconds，挑戰 1「倒數加倍」時減半。遊戲速度不變。 */
 	double GetEffectiveRoundDuration() const;
 	/** 限時血量戰：受擊方離開硬直後，從 0 補滿整條血所需秒數（固定速率）。 */
@@ -299,6 +306,8 @@ private:
 	bool bStartupFailed = false;
 	/** InitGame 讀到的對戰模式；只在 InitGame 寫入一次。 */
 	FTndaMatchRequest ActiveMatch;
+	/** 挑戰 2：關閉並隱藏本 World 的場地邊界牆（Tag ArenaBoundary），讓角色能被逼出擂台；其他模式不做任何事。 */
+	void RemoveArenaBoundaryForChallenge();
 	/** 挑戰 1「半血開局」：雙方生命值重設後把 1P 的 HP 設為 CPU 上限的一半；其他模式不做任何事。 */
 	void ApplyChallengeStartingHealth();
 	/** 限時血量戰的回滿時間（秒）；可在 BP_FightingGameMode Class Defaults 調整手感，預設 1 秒。 */

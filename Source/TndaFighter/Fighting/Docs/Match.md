@@ -119,6 +119,12 @@ Week 15 的 `GetMatchState()` 保存 Match 身分、Player／CPU 勝場、Displa
 - 半血開局：`ApplyChallengeStartingHealth()` 在第一回合初始化完成後、以及每次 `ResetRound()` 重設雙方之後，把 1P 的 HP 設為 CPU `MaxHealth` 的一半（`UFightingHealthComponent::SetStartingHealth()`）。1P 上限不變，血條一開場就只有一半；CPU 滿血。Log `Challenge applied: mode=FastTimerHalfHp duration=… playerHp=…/… cpuMax=…`。
 - KO、出界、時間到、兩勝、再來一局照一般規則；不修改任何資產。
 
+## 挑戰 2：把鐵壁逼出場（第十七週實作測驗）
+
+`GetActiveChallenge() == IronWall` 時，命中結算經 `AFightingGameMode::ResolveChallengeDamage()` 把打在本局 CPU 身上的扣血量改為 0（Log `Iron wall: blocked damage=… target=…`）；Hitstun／Blockstun 仍取 DamageTable 原值，所以受擊硬直與動作照常，玩家可用連段壓制再以走路推擠把 CPU 逼出場。1P 被打照常扣血。勝負照一般規則：CPU 出界 1P 勝、1P 出界或 KO 則 CPU 勝、時間到比 HP（CPU 必為滿血）。不修改 DamageTable。
+
+場地邊界牆在地面上會擋住所有推擠（見 [Arena](Arena.md)），所以挑戰 2 的 `BeginPlay()` 呼叫 `RemoveArenaBoundaryForChallenge()`：本 World 內所有帶 `ArenaBoundary` Tag 的牆關閉碰撞並隱藏（Log `Iron wall: removed 24 arena boundary walls`）。牆外是 Z=200 的外層高台（不帶 `ArenaFloor`），角色被推過擂台邊緣站上去即依既有規則出界。只影響這個 World，不改 stage1 資產；其他模式進場是新的 World，牆體照舊。1P 被推出去同樣出界。
+
 ## 挑戰 3：限時血量戰（第十七週實作測驗）
 
 主選單〈挑戰關卡 → 挑戰3 限時血量戰〉的挑戰種類由 GameFlow 帶進 stage1，`InitGame()` 存入 `ActiveMatch`，以 `GetActiveChallenge()`／`IsTimedHpBattle()` 查詢；整個 World 不變，再來一局也保留；直接開 stage1 一律為 None。

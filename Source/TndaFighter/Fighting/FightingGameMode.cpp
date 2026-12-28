@@ -17,6 +17,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/PlayerStartPIE.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -685,6 +686,32 @@ void AFightingGameMode::FadeOutBgm()
 	}
 }
 
+int32 AFightingGameMode::ResolveChallengeDamage(const AFightingCharacter* Target, int32 Damage) const
+{
+	// 只擋 CPU：1P 被打照常扣血；CpuCharacter 是本局唯一的 CPU，避免誤判其他角色。
+	if (!IsIronWall() || Damage <= 0 || !IsValid(Target) || Target != CpuCharacter.Get()) { return Damage; }
+	UE_LOG(LogTndaFighter, Log, TEXT("Iron wall: blocked damage=%d target=%s"), Damage, *GetNameSafe(Target));
+	return 0;
+}
+
+void AFightingGameMode::RemoveArenaBoundaryForChallenge()
+{
+	if (!IsIronWall() || !GetWorld()) { return; }
+	// 挑戰 2：場地邊界牆（Tag ArenaBoundary，stage1 的 Wall_00～23）在地面上擋住所有推擠，CPU 不可能被逼出場。
+	// 只在這個 World 執行期關閉碰撞並隱藏，不改關卡資產；牆外是 Z=200 的外層高台（不帶 ArenaFloor），
+	// 角色被推過擂台邊緣站上去即由既有出界規則判定。新的 stage1 World（其他模式）牆體照舊。
+	int32 Removed = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* Wall = *It;
+		if (!IsValid(Wall) || !Wall->ActorHasTag(TndaFighterActorTags::ArenaBoundary)) { continue; }
+		Wall->SetActorEnableCollision(false);
+		Wall->SetActorHiddenInGame(true);
+		++Removed;
+	}
+	UE_LOG(LogTndaFighter, Log, TEXT("Iron wall: removed %d arena boundary walls"), Removed);
+}
+
 double AFightingGameMode::GetEffectiveRoundDuration() const
 {
 	// 一律以 Class Defaults 為基準（與原本行為相同，Fight 期間改屬性不重算），挑戰 1 只乘上 0.5。
@@ -723,6 +750,7 @@ void AFightingGameMode::InitGame(const FString& MapName, const FString& Options,
 void AFightingGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	RemoveArenaBoundaryForChallenge();
 	UWorld* World = GetWorld();
 	if (GEngine && World)
 	{

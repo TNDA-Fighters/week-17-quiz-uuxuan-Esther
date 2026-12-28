@@ -1807,7 +1807,10 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 		return true;
 	}
 	UFightingHealthComponent* TargetHealth = Target->GetHealthComponent();
-	const int32 Deducted = IsValid(TargetHealth) ? TargetHealth->ApplyDamage(Damage.Damage) : 0;
+	// 挑戰 2「把鐵壁逼出場」由 GameMode 把 CPU 的扣血量改為 0；Hitstun 仍用原資料，受擊反應不變。
+	const AFightingGameMode* DamageRuleMode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
+	const int32 RuledDamage = DamageRuleMode ? DamageRuleMode->ResolveChallengeDamage(Target, Damage.Damage) : Damage.Damage;
+	const int32 Deducted = IsValid(TargetHealth) ? TargetHealth->ApplyDamage(RuledDamage) : 0;
 	// 沒有生命值元件的角色不會歸零；以 1 表示仍存活，只依 Hitstun 決定是否硬直。
 	int32 HealthAfter = IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 1;
 	// 挑戰 3「限時血量戰」：歸零不 KO。HP 先留在 0 並標記待回滿，等受擊方離開硬直後才逐步補滿（見 Tick）；

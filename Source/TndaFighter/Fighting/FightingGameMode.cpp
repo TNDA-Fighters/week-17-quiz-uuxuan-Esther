@@ -485,16 +485,30 @@ FFightingRoundResult AFightingGameMode::ResolveRoundResult(int32 Round, EFightin
 	return Result;
 }
 
+FFightingRoundResult AFightingGameMode::ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge)
+{
+	FFightingRoundResult Adjusted = Result;
+	if (!Result.bValid || Challenge != ETndaChallengeMode::TimedHpBattle) { return Adjusted; }
+	// 限時血量戰只能靠時間到分勝負；出界（單方或雙方）一律平手、不計分，回合重打。
+	if (Result.Reason == EFightingRoundReason::RingOut || Result.Reason == EFightingRoundReason::DoubleRingOut)
+	{
+		Adjusted.Winner = EFightingRoundWinner::None;
+		Adjusted.bDraw = true;
+	}
+	return Adjusted;
+}
+
 bool AFightingGameMode::SubmitResolvedRound(int32 ExpectedRound, AFightingCharacter* PairMember)
 {
 	if (!IsRoundFight() || ExpectedRound != RoundNumber || RoundResult.bValid || !HasValidRoundParticipants()
 		|| (PairMember != RoundPlayer && PairMember != CpuCharacter)) { return false; }
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bTimeExpired = FightDeadline >= 0.0 && Now >= FightDeadline;
-	const FFightingRoundResult Result = ResolveRoundResult(RoundNumber,
+	// 先照一般規則算出結果，再交給挑戰規則調整；兩段都是純函式，方便自動測試。
+	const FFightingRoundResult Result = ApplyChallengeToRoundResult(ResolveRoundResult(RoundNumber,
 		RoundPlayer->GetKnockOutCause(), CpuCharacter->GetKnockOutCause(),
 		RoundPlayer->GetHealthComponent()->CurrentHealth, CpuCharacter->GetHealthComponent()->CurrentHealth,
-		bTimeExpired, GetRoundTimer().RemainingSeconds);
+		bTimeExpired, GetRoundTimer().RemainingSeconds), GetActiveChallenge());
 	if (!Result.bValid) { return false; }
 	RoundResult = Result;
 	LatestRoundResult = Result;

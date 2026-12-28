@@ -52,6 +52,10 @@ Hitbox Profile 的 CollisionEnabled 定為 NoCollision 是刻意的：引擎的 
 
 扣血不走 `TakeDamage` 框架；`ApplyDamage` 只改血量，正式命中流程才根據歸零排入 KO，不能用測試補血／扣血代替終態結算。Week 08 起 `ApplyDamage` 的非負輸入一律呼叫擁有角色的 `ClearCommandBuffer()`，包括零傷害與生命值已歸零的命中；只清預約，不取消原攻擊或關閉剩餘窗口。`ResetToMaxHealth()` 也清預約；Week 13 正式回合重設會先清播放、硬直、離地、命中、預約及位移，再補滿 HP；單獨補血不能解除 KO／Victory，見 [Match](Match.md#完整重設與自動再戰)。
 
+### 挑戰關卡回滿（挑戰 3 限時血量戰）
+
+命中結算 `ApplyDamage()` 後若 HP ≤ 0 且 `AFightingGameMode::IsTimedHpBattle()`：不 KO，呼叫 `UFightingHealthComponent::BeginChallengeRefill()` 標記待回滿，HP 先留在 0，這一擊以「仍存活」評估，照 Hitstun 硬直（Log `Challenge refill pending`）。`AFightingCharacter::UpdateChallengeRefill()` 只在回合進行中且可行動（Neutral／Defending）時呼叫 `TickChallengeRefill()`，以 `ChallengeRefillSeconds`（GameMode，預設 1 秒）補滿整條的固定速率回血，到上限記 `Challenge refill: actor=… hp=…`。連段中被持續壓制時血條維持被打空的狀態，連段結束站穩後才補滿，參考格鬥遊戲訓練模式的回血時機。回滿途中再被打照常扣血；`ResetToMaxHealth()`（開場、回合重設）清除待回滿。一般對戰不會進入這條路徑。
+
 ## Damage Notify State 與 Active 階段
 
 `UFightingDamageNotifyState` 是 Montage Editor 顯示為 `Damage` 的 `UAnimNotifyState`，沒有任何招式欄位；Hitbox／Hurtboxes 來自 Command（ADR-0003）。Begin／Tick／End 傳遞 `FAnimNotifyEventReference`，只接受角色主 Mesh；角色核對其中的 Montage instance ID、原 AnimInstance 與 Montage，預覽或舊播放通知安全忽略。

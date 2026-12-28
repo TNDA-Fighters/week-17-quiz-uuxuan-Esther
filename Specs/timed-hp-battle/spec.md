@@ -20,8 +20,8 @@
 | 檔案 | 內容 |
 |---|---|
 | `FightingGameMode.h/.cpp` | `IsTimedHpBattle()`；靜態純函式 `ApplyChallengeToRoundResult(Result, Challenge)`：限時血量戰把 RingOut／DoubleRingOut 改為 Winner=None、bDraw=true，原因與成因保留；`SubmitResolvedRound` 先算一般結果再套用 |
-| `FightingHealthComponent.h/.cpp` | `RefillAfterChallengeDepletion()`：設回 MaxHealth 並發布 `OnHealthChanged`，不清預約、不改戰鬥狀態，Log `Challenge refill: actor=… hp=… previous=…` |
-| `FightingCharacter.cpp` | 1. `ApplyDamage` 後 HP ≤ 0 且 `IsTimedHpBattle()` → 回滿，再以回滿後 HP 評估命中結果（照 Hitstun 硬直）<br>2. 本回合已定案平手時，`ResolveMatchOutcome()` 與攻擊收尾都不進 Victory（一般模式的平手雙方已倒地，行為不變） |
+| `FightingHealthComponent.h/.cpp` | `BeginChallengeRefill()` 標記待回滿（HP 先留在 0）；`TickChallengeRefill()` 以固定速率補滿並發布 `OnHealthChanged`；回合重設清除。Log `Challenge refill pending`／`Challenge refill` |
+| `FightingCharacter.cpp` | 1. `ApplyDamage` 後 HP ≤ 0 且 `IsTimedHpBattle()` → 標記待回滿、以「存活」評估命中結果（照 Hitstun 硬直）；`UpdateChallengeRefill()` 只在回合進行中且可行動時推進回血（修訂：使用者驗收時回報「硬直中血已回滿」，改為參考格鬥遊戲訓練模式「連段結束才回血」，`ChallengeRefillSeconds` 預設 1 秒）<br>2. 本回合已定案平手時，`ResolveMatchOutcome()` 與攻擊收尾都不進 Victory（一般模式的平手雙方已倒地，行為不變） |
 | `Tests/FightingRoundTests.cpp` | 新增 `TndaFighter.Fighting.Round.ChallengeRules` |
 | `Docs/Match.md`、`Docs/Combat.md` | 規則表與回滿說明 |
 
@@ -31,7 +31,7 @@
 |---|---|---|---|
 | V01 | 建置 | VS 建置 | 成功 |
 | V02 | 自動測試 | Session Frontend → Automation 執行 `ChallengeRules` | 綠燈 |
-| V03 | HP 歸零回滿 | `tnda.Debug.CPUAI off` 後把 CPU 打到 HP 0 | 血條回滿、無 KO、倒數繼續；Log `Challenge refill` |
+| V03 | HP 歸零回滿 | `tnda.Debug.CPUAI off` 後把 CPU 打到 HP 0 | 血條停在 0、無 KO；受擊動作結束站穩後約 1 秒補滿，倒數繼續；連段中持續被打時維持 0；Log `Challenge refill pending` → `Challenge refill` |
 | V04 | 時間到 | 打到時間到 | HP 多者勝一回合；Log `reason=…TimeOver` |
 | V05 | 出界平手 | 把 CPU 推出場 | DRAW、比分不變、無勝利姿勢、回合重打；Log `draw=1 reason=…RingOut` |
 | V06 | 兩勝 | 同一方拿兩勝 | 整場結束出現終局選單 |

@@ -111,6 +111,20 @@ Week 15 的 `GetMatchState()` 保存 Match 身分、Player／CPU 勝場、Displa
 
 限制：1P 專屬的地面推擠沒有移植到 2P，2P 走向 1P 時只會被碰撞擋住。
 
+## 挑戰 3：限時血量戰（第十七週實作測驗）
+
+主選單〈挑戰關卡 → 挑戰3 限時血量戰〉的挑戰種類由 GameFlow 帶進 stage1，`InitGame()` 存入 `ActiveMatch`，以 `GetActiveChallenge()`／`IsTimedHpBattle()` 查詢；整個 World 不變，再來一局也保留；直接開 stage1 一律為 None。
+
+| 條件 | 一般對戰 | 限時血量戰 |
+|---|---|---|
+| 命中後 HP ≤ 0 | KO，對手得分 | 不 KO；血條停在 0，離開受擊硬直後於 `ChallengeRefillSeconds`（預設 1 秒）內補滿並續戰 |
+| 單方／雙方出界 | 出界方輸／平手 | 平手，不計分，播 DRAW，回合重打 |
+| 時間到、兩勝、再來一局 | 原規則 | 相同 |
+
+`SubmitResolvedRound()` 先用 `ResolveRoundResult()` 算一般結果，再交給純函式 `ApplyChallengeToRoundResult()`：限時血量戰把 RingOut／DoubleRingOut 改成 Winner=None、bDraw=true，原因與成因保留 RingOut，所以 Log 會是 `draw=1 reason=RingOut`。角色的 `ResolveMatchOutcome()` 與攻擊收尾在本回合已定案平手時不進 Victory，出界平手的另一方不擺勝利姿勢。自動測試 `TndaFighter.Fighting.Round.ChallengeRules` 涵蓋上述規則與回滿介面。
+
+新增挑戰時：在 `ApplyChallengeToRoundResult()` 或命中結算依 `GetActiveChallenge()` 分支，不要改動一般模式的 `ResolveRoundResult()`。
+
 ## 教師回合展示與唯讀資訊
 
 非 Shipping 提供 `tnda.Debug.RoundScenario player_ko|cpu_ko|double_ko|timeover_draw|player_timeover_win|cpu_timeover_win|ko_at_timeout|reset`。三種 KO 只在有效配對、Controller、共用相機及 Fight 受理，設置低血量、安全站位後經正式 6X 動畫、Hitbox、命中與幀末結算產生結果。`double_ko` 同幀送雙方攻擊；未取得實際雙 KO 就回報失敗，不補造結果。`reset` 呼叫正式 `RequestRoundReset()`，整場未結束的正常四階段可受理；整場終局、錯誤初始化與同批重複請求拒絕。

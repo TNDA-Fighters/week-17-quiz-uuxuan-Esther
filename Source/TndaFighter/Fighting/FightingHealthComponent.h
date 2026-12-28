@@ -43,6 +43,20 @@ public:
 	 */
 	void ResetToMaxHealth();
 
+	/**
+	 * 挑戰 3「限時血量戰」專用：HP 歸零時標記「待回滿」，HP 先留在 0（血條看得到被打空）。
+	 * 實際回血由擁有角色在離開硬直、恢復可行動後逐幀呼叫 TickChallengeRefill 推進，參考格鬥遊戲訓練模式
+	 * 「連段結束後血條才補滿」的做法，避免還在受擊動作中血條就已全滿。是否處於挑戰模式由呼叫端判斷。
+	 */
+	void BeginChallengeRefill();
+	/** 是否仍在「待回滿／回滿中」；回到 MaxHealth 或回合重設時清除。 */
+	bool IsChallengeRefillPending() const { return bChallengeRefillPending; }
+	/**
+	 * 以「Seconds 秒從 0 補到滿」的固定速率推進一幀並發布 OnHealthChanged；到達 MaxHealth 時結束並記 Log。
+	 * 回滿途中再被打時照常扣血，之後從當下數值繼續補；呼叫端只在可行動時呼叫，所以受擊硬直中會暫停。
+	 */
+	void TickChallengeRefill(float DeltaSeconds, float Seconds);
+
 	/** 生命值上限；Class Defaults 可調，最小 1，預設 100。修改後在下一次 BeginPlay 生效。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Fighting Health", meta=(ClampMin="1"))
 	int32 MaxHealth = 100;
@@ -54,4 +68,10 @@ public:
 protected:
 	/** 進入世界時把生命值設滿；角色 Blueprint 保存的 MaxHealth 在此時讀取。 */
 	virtual void BeginPlay() override;
+
+private:
+	/** 限時血量戰的待回滿旗標；ResetToMaxHealth（開場、回合重設）一律清除，不跨回合殘留。 */
+	bool bChallengeRefillPending = false;
+	/** 逐幀回血的小數累積；生命值是整數，每幀只加整數部分，餘數留到下一幀，回血速度才不受幀率影響。 */
+	float ChallengeRefillCarry = 0.0f;
 };

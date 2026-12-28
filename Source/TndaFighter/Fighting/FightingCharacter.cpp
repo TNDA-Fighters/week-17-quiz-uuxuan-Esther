@@ -359,8 +359,19 @@ ECombatState AFightingCharacter::ResolveVictoryState(ECombatState Self, bool bOp
 	return ECombatState::Victory;
 }
 
+/** 本回合已定案為平手（含挑戰關卡把出界改判的平手）時，任何一方都不進 Victory。 */
+static bool IsSettledRoundDraw(const UWorld* World)
+{
+	const AFightingGameMode* Mode = World ? World->GetAuthGameMode<AFightingGameMode>() : nullptr;
+	if (!Mode) { return false; }
+	const FFightingRoundResult Result = Mode->GetRoundResult();
+	return Result.bValid && Result.bDraw;
+}
+
 void AFightingCharacter::ResolveMatchOutcome()
 {
+	// 一般平手雙方都已 KnockedOut，本來就不會進 Victory；挑戰關卡的出界平手只有一方倒地，需在此擋下勝利姿勢。
+	if (IsSettledRoundDraw(GetWorld())) { return; }
 	const AFightingCharacter* Other = GetOpponent();
 	if (!IsValid(Other) || Other->GetCombatState() != ECombatState::KnockedOut || IsCombatStateEnded(CombatState))
 	{
@@ -1798,7 +1809,18 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 	UFightingHealthComponent* TargetHealth = Target->GetHealthComponent();
 	const int32 Deducted = IsValid(TargetHealth) ? TargetHealth->ApplyDamage(Damage.Damage) : 0;
 	// 沒有生命值元件的角色不會歸零；以 1 表示仍存活，只依 Hitstun 決定是否硬直。
-	const int32 HealthAfter = IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 1;
+	int32 HealthAfter = IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 1;
+	// 挑戰 3「限時血量戰」：歸零不 KO。HP 先留在 0 並標記待回滿，等受擊方離開硬直後才逐步補滿（見 Tick）；
+	// 這一擊照一般命中依 Hitstun 決定硬直，所以評估命中結果時視為仍存活（1）。
+	if (IsValid(TargetHealth) && HealthAfter <= 0)
+	{
+		const AFightingGameMode* ChallengeMode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
+		if (ChallengeMode && ChallengeMode->IsTimedHpBattle())
+		{
+			TargetHealth->BeginChallengeRefill();
+			HealthAfter = 1;
+		}
+	}
 	const EHitOutcome Outcome = EvaluateHitOutcome(false, Damage.Hitstun, HealthAfter);
 	Target->OnHitResolved(EFightingDefenseSource::None, Deducted);
 	if (Outcome == EHitOutcome::Hitstun)
@@ -2296,6 +2318,19 @@ void AFightingCharacter::Tick(float DeltaSeconds)
 	UpdateDefendingState();
 	RefreshOpponentDirection();
 	UpdateFacing(DeltaSeconds);
+	UpdateChallengeRefill(DeltaSeconds);
+}
+
+void AFightingCharacter::UpdateChallengeRefill(float DeltaSeconds)
+{
+	// 區域變數不可叫 Health：會遮蔽同名成員（C4458，專案視為錯誤）。
+	UFightingHealthComponent* RefillHealth = GetHealthComponent();
+	if (!IsValid(RefillHealth) || !RefillHealth->IsChallengeRefillPending()) { return; }
+	// 只在回合進行中且可行動（Neutral／Defending，已離開受擊硬直）時推進；連段中被持續壓制時血條維持在 0，
+	// 連段結束、角色站穩才開始在 ChallengeRefillSeconds 內補滿，與格鬥遊戲訓練模式「連段結束才回血」一致。
+	if (!IsRoundFight() || !IsCombatStateActionable(GetCombatState())) { return; }
+	const AFightingGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
+	RefillHealth->TickChallengeRefill(DeltaSeconds, Mode ? Mode->GetChallengeRefillSeconds() : 1.0f);
 }
 
 bool AFightingCharacter::TryExecuteCommand(FName Command, const TArray<int32>& Directions)
@@ -2923,7 +2958,7 @@ void AFightingCharacter::FinishAttack(bool bStopPlayback)
 		{
 			SetCombatState(ECombatState::Neutral, TEXT("AttackCleanup"));
 		}
-		else if (IsValid(Other) && Other->GetCombatState() == ECombatState::KnockedOut)
+		else if (IsValid(Other) && Other->GetCombatState() == ECombatState::KnockedOut && !IsSettledRoundDraw(GetWorld()))
 		{
 			EnterVictory(TEXT("AttackFinishedAfterKnockout"));
 		}

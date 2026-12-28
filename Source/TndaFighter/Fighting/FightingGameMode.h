@@ -37,6 +37,10 @@ public:
 	bool IsVersusMatch() const { return ActiveMatch.bVersus; }
 	/** 目前挑戰種類；一般對戰為 None。 */
 	ETndaChallengeMode GetActiveChallenge() const { return ActiveMatch.Challenge; }
+	/** 挑戰 3「限時血量戰」：HP 歸零回滿、出界判平手。命中結算與勝利姿勢判定都以此為準。 */
+	bool IsTimedHpBattle() const { return ActiveMatch.Challenge == ETndaChallengeMode::TimedHpBattle; }
+	/** 限時血量戰：受擊方離開硬直後，從 0 補滿整條血所需秒數（固定速率）。 */
+	float GetChallengeRefillSeconds() const { return ChallengeRefillSeconds; }
 	/** 每次 ROUND 開始及整場結果通知 Blueprint 從共用 DA 選 BGM；只在同步回呼期間接受交回。 */
 	UFUNCTION(BlueprintImplementableEvent, Category="Fighting Match|Feedback")
 	void ReceiveBgmCue(EFightingBgmCue Cue, int32 MatchSerial);
@@ -113,6 +117,11 @@ public:
 	static FFightingRoundResult ResolveRoundResult(int32 Round, EFightingKnockOutCause PlayerCause,
 		EFightingKnockOutCause CpuCause, int32 PlayerHealth, int32 CpuHealth,
 		bool bTimeExpired = false, double RemainingSeconds = 0.0);
+	/**
+	 * 純規則：依挑戰種類調整已算出的回合結果。限時血量戰把單方／雙方出界改為平手（Winner=None、bDraw=true），
+	 * 原因與兩側成因保留 RingOut 供 Log 判讀；KO、到期與 None 模式原樣回傳。
+	 */
+	static FFightingRoundResult ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge);
 #if !UE_BUILD_SHIPPING
 	/** 開發情境只縮短同一有效 Fight 的期限，允許 0 供同幀競合；無效值、跨局或延長要求失敗且不改輸出。成功保存原期限供取消還原，不暴露 Blueprint 寫入入口。 */
 	bool SetScenarioRoundTime(int32 ExpectedRound, double RemainingSeconds, double& PreviousDeadline);
@@ -288,4 +297,7 @@ private:
 	bool bStartupFailed = false;
 	/** InitGame 讀到的對戰模式；只在 InitGame 寫入一次。 */
 	FTndaMatchRequest ActiveMatch;
+	/** 限時血量戰的回滿時間（秒）；可在 BP_FightingGameMode Class Defaults 調整手感，預設 1 秒。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Challenge", meta = (ClampMin = "0.1", Units = "s"))
+	float ChallengeRefillSeconds = 1.0f;
 };

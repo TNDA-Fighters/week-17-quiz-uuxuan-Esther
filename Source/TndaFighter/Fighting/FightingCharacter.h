@@ -1074,6 +1074,8 @@ private:
 
 	/** 在一般地面狀態寫入 Actor Yaw；第一次有效面向立即套用，之後依設定速度插值。 */
 	void UpdateFacing(float DeltaSeconds);
+	/** 挑戰 3「限時血量戰」：可行動時推進待回滿的生命值；非挑戰或未歸零時不做任何事。 */
+	void UpdateChallengeRefill(float DeltaSeconds);
 
 	/** 由 GameMode 一次建立的唯一弱對手參照；不在角色 Tick 內搜尋或重新配對。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Fighting Character|Opponent", meta = (AllowPrivateAccess = "true"))

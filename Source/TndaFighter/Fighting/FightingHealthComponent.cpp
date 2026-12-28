@@ -26,6 +26,9 @@ void UFightingHealthComponent::ResetToMaxHealth()
 	// ClampMin 只限制 Editor 輸入，程式或舊資產仍可能帶入 0；統一在此修正，避免出現永遠為 0 的生命值。
 	MaxHealth = FMath::Max(MaxHealth, 1);
 	CurrentHealth = MaxHealth;
+	// 開場與回合重設一律滿血，挑戰的待回滿狀態不跨回合。
+	bChallengeRefillPending = false;
+	ChallengeRefillCarry = 0.0f;
 	if (Previous != CurrentHealth || PreviousMax != MaxHealth) { OnHealthChanged.Broadcast(this, CurrentHealth, MaxHealth); }
 }
 
@@ -47,4 +50,32 @@ int32 UFightingHealthComponent::ApplyDamage(int32 Damage)
 	}
 	if (Deducted > 0) { OnHealthChanged.Broadcast(this, CurrentHealth, MaxHealth); }
 	return Deducted;
+}
+
+void UFightingHealthComponent::BeginChallengeRefill()
+{
+	if (bChallengeRefillPending) { return; }
+	bChallengeRefillPending = true;
+	ChallengeRefillCarry = 0.0f;
+	UE_LOG(LogTndaFighter, Log, TEXT("Challenge refill pending: actor=%s hp=%d"), *GetNameSafe(GetOwner()), CurrentHealth);
+}
+
+void UFightingHealthComponent::TickChallengeRefill(float DeltaSeconds, float Seconds)
+{
+	if (!bChallengeRefillPending) { return; }
+	MaxHealth = FMath::Max(MaxHealth, 1);
+	// 固定速率：Seconds 秒補滿整條；被打掉一半時只需一半時間，與還剩多少血無關。
+	ChallengeRefillCarry += MaxHealth * FMath::Max(DeltaSeconds, 0.0f) / FMath::Max(Seconds, KINDA_SMALL_NUMBER);
+	const int32 Gain = FMath::FloorToInt(ChallengeRefillCarry);
+	if (Gain <= 0) { return; }
+	ChallengeRefillCarry -= Gain;
+	const int32 Previous = CurrentHealth;
+	CurrentHealth = FMath::Min(CurrentHealth + Gain, MaxHealth);
+	if (Previous != CurrentHealth) { OnHealthChanged.Broadcast(this, CurrentHealth, MaxHealth); }
+	if (CurrentHealth >= MaxHealth)
+	{
+		bChallengeRefillPending = false;
+		ChallengeRefillCarry = 0.0f;
+		UE_LOG(LogTndaFighter, Log, TEXT("Challenge refill: actor=%s hp=%d"), *GetNameSafe(GetOwner()), CurrentHealth);
+	}
 }

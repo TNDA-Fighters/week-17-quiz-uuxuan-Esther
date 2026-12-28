@@ -3,7 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Fighting/FightingGameMode.h"
+#include "Fighting/FightingHealthComponent.h"
 #include "Misc/AutomationTest.h"
+#include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFightingRoundResultTest,
 	"TndaFighter.Fighting.Round.Result", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -59,6 +61,76 @@ bool FFightingRoundResultTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("過期編號不可送結算"), Mode->SubmitResolvedRound(0, nullptr));
 	TestFalse(TEXT("拒絕後無假結果"), Mode->GetRoundResult().bValid);
 	TestEqual(TEXT("無等待時不冒充倒數"), Mode->GetRoundWaitRemainingSeconds(), -1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFightingChallengeRulesTest,
+	"TndaFighter.Fighting.Round.ChallengeRules", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** 限時血量戰：出界改平手，KO 與時間到不變；一般模式完全不受影響；回滿介面把 HP 設回上限。 */
+bool FFightingChallengeRulesTest::RunTest(const FString& Parameters)
+{
+	using ECause = EFightingKnockOutCause;
+	using EReason = EFightingRoundReason;
+	using EWinner = EFightingRoundWinner;
+	using EMode = ETndaChallengeMode;
+	auto Resolve = [](ECause Player, ECause Cpu, int32 PlayerHp, int32 CpuHp, bool bExpired)
+	{
+		return AFightingGameMode::ResolveRoundResult(3, Player, Cpu, PlayerHp, CpuHp, bExpired, 0.0);
+	};
+	// 單方出界：一般模式出界方輸；挑戰模式平手，原因與成因保留 RingOut。
+	for (const bool bPlayerOut : {true, false})
+	{
+		const auto Base = Resolve(bPlayerOut ? ECause::RingOut : ECause::None, bPlayerOut ? ECause::None : ECause::RingOut, 40, 70, false);
+		const auto Normal = AFightingGameMode::ApplyChallengeToRoundResult(Base, EMode::None);
+		TestEqual(TEXT("一般模式出界方輸"), Normal.Winner, bPlayerOut ? EWinner::Cpu : EWinner::Player);
+		TestFalse(TEXT("一般模式出界不是平手"), Normal.bDraw);
+		const auto Challenge = AFightingGameMode::ApplyChallengeToRoundResult(Base, EMode::TimedHpBattle);
+		TestTrue(TEXT("挑戰模式出界仍是有效結果"), Challenge.bValid);
+		TestTrue(TEXT("挑戰模式出界改平手"), Challenge.bDraw);
+		TestEqual(TEXT("挑戰模式出界無勝方"), Challenge.Winner, EWinner::None);
+		TestEqual(TEXT("原因保留 RingOut"), Challenge.Reason, EReason::RingOut);
+		TestEqual(TEXT("玩家成因保留"), Challenge.PlayerCause, Base.PlayerCause);
+		TestEqual(TEXT("CPU 成因保留"), Challenge.CpuCause, Base.CpuCause);
+		TestEqual(TEXT("HP 快照不變"), Challenge.PlayerHealth, 40);
+	}
+	// 雙方出界：兩種模式都是平手。
+	const auto DoubleOut = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::RingOut, ECause::RingOut, 50, 50, false), EMode::TimedHpBattle);
+	TestTrue(TEXT("雙方出界平手"), DoubleOut.bDraw);
+	TestEqual(TEXT("雙方出界原因"), DoubleOut.Reason, EReason::DoubleRingOut);
+	// KO 不被挑戰規則改寫（挑戰中實際不會發生，但規則函式必須只動出界）。
+	const auto KO = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::Depleted, 30, 0, false), EMode::TimedHpBattle);
+	TestEqual(TEXT("KO 勝方不變"), KO.Winner, EWinner::Player);
+	TestFalse(TEXT("KO 不是平手"), KO.bDraw);
+	// 時間到仍比 HP。
+	const auto TimeWin = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 35, 80, true), EMode::TimedHpBattle);
+	TestEqual(TEXT("時間到 HP 多者勝"), TimeWin.Winner, EWinner::Cpu);
+	TestEqual(TEXT("時間到原因"), TimeWin.Reason, EReason::TimeOver);
+	const auto TimeDraw = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 60, 60, true), EMode::TimedHpBattle);
+	TestTrue(TEXT("時間到同血平手"), TimeDraw.bDraw);
+	// 尚無結果時不偽造平手。
+	TestFalse(TEXT("無結果不變成有效平手"),
+		AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 60, 60, false), EMode::TimedHpBattle).bValid);
+	// 回滿介面：歸零後先停在 0，以固定速率逐步補滿；中途被打照扣；回合重設清除待回滿。
+	TStrongObjectPtr<UFightingHealthComponent> Health(NewObject<UFightingHealthComponent>());
+	Health->MaxHealth = 100;
+	Health->ResetToMaxHealth();
+	Health->ApplyDamage(100);
+	TestEqual(TEXT("扣到 0"), Health->CurrentHealth, 0);
+	Health->BeginChallengeRefill();
+	TestTrue(TEXT("標記待回滿"), Health->IsChallengeRefillPending());
+	TestEqual(TEXT("標記當下不回血"), Health->CurrentHealth, 0);
+	Health->TickChallengeRefill(0.5f, 1.0f);
+	TestEqual(TEXT("1 秒補滿的速率下 0.5 秒回一半"), Health->CurrentHealth, 50);
+	Health->ApplyDamage(20);
+	TestEqual(TEXT("回滿途中被打照扣"), Health->CurrentHealth, 30);
+	Health->TickChallengeRefill(0.7f, 1.0f);
+	TestEqual(TEXT("到上限即停止"), Health->CurrentHealth, 100);
+	TestFalse(TEXT("回滿後清除待回滿"), Health->IsChallengeRefillPending());
+	Health->ApplyDamage(100);
+	Health->BeginChallengeRefill();
+	Health->ResetToMaxHealth();
+	TestFalse(TEXT("回合重設清除待回滿"), Health->IsChallengeRefillPending());
 	return true;
 }
 

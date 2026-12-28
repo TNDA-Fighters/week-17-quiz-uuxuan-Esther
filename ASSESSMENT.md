@@ -88,7 +88,7 @@
 | 3 | `docs: versus-2p plan 與 spec`（3dfc55f） | 第 2 張的需求與規格 |
 | 4 | `feat: versus-2p 雙人對戰`（14f7042） | CPU 角色 2P 輸入與移動參數、CPU Controller、PlayerController 執行期 IMC、Battle HUD 文字、結果 Log、文件 |
 | 5 | `docs: timed-hp-battle plan 與 spec`（15dd05e） | 第 3 張的需求與規格 |
-| 6 | （待填）`feat: timed-hp-battle 挑戰3 限時血量戰` | 命中回血、出界平手、勝利姿勢、自動測試、文件、spec 修訂 |
+| 6 | `feat: timed-hp-battle 挑戰3 限時血量戰`（6ec0c47） | 命中回血、出界平手、勝利姿勢、自動測試、文件、spec 修訂 |
 
 ## 驗收項目
 

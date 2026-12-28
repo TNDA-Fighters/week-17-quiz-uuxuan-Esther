@@ -136,3 +136,7 @@ GameMode Class Defaults 的 `Round Duration Seconds` 預設 60 遊戲秒，每�
 非 Shipping PIE 可用 `tnda.Debug.FighterOverlap on`（也可用 `1`）暫時讓已配對的玩家與 CPU 穿越。以 A／D 完成換邊並讓 Capsule 完全分離後，執行 `tnda.Debug.FighterOverlap off`（也可用 `0`）精確還原原始 Pawn Response；若仍重疊，`off` 會拒絕執行並在 Output Log 說明。完整指令與 Combat Debug Draw 圖例見 [Character](Docs/Character.md) 與 [Player](Docs/Player.md)。
 
 原始碼註解與文件同步規則定義在 [Source 原始碼協作規則](../../AGENTS.md) 與本目錄的 [Fighting 原始碼協作規則](AGENTS.md)。
+
+## 雙人對戰（第十七週實作測驗）
+
+主選單〈雙人對戰〉進場時，CPU 角色改由 2P 鍵盤操作（← → ↑ ↓、小鍵盤 1／2），1P 只用 WASD；細節見 [Match 文件](Docs/Match.md)。

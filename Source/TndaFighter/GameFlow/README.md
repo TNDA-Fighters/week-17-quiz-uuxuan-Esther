@@ -2,13 +2,21 @@
 
 ## Entry UI 設計（2026-10-12）
 
-入口選單只維護 `/Game/UI/WBP_EntryMenu`，父類別為 `TndaEntryMenuWidget`；舊 `SEntryMenuWidget` 已移除。Designer 保留 `Start`／`Exit` 兩個 Button 名稱、型別與 Is Variable，並關閉按鈕的 Is Focusable。容器、標題、中文內容、寬度、間距、字型與 Button Style 都在同一 WBP 編輯；Class Defaults 的 Selected Color／Unselected Color 決定選取色乘數。不要對 Background Color 另加 Binding，或為相同按鈕重複加入開始／退出／hover 事件。
+入口選單只維護 `/Game/UI/WBP_EntryMenu`，父類別為 `TndaEntryMenuWidget`；舊 `SEntryMenuWidget` 已移除。Designer 保留 `Start`／`Exit`（與下方對戰模式的其他按鈕）Button 名稱、型別與 Is Variable，並關閉按鈕的 Is Focusable。容器、標題、中文內容、寬度、間距、字型與 Button Style 都在同一 WBP 編輯；Class Defaults 的 Selected Color／Unselected Color 決定選取色乘數。不要對 Background Color 另加 Binding，或為相同按鈕重複加入開始／退出／hover 事件。
 
 原生父類別只保存 UI 選項、弱引用當前 EntryGameMode，將 Up／Down／Left／Right／Tab、Enter 與滑鼠事件轉送既有命令。初始選取開始且不播 Select，每次鍵盤切換或滑鼠重新移入播一次；滑鼠停留不重播，hover 後鍵盤仍從目前項目切換。按鈕不持有鍵盤焦點，Widget 本身接收鍵盤。
 
 GameMode 用當前 PlayerController 建立 WBP、AddToViewport，再推入本機玩家的 [介面層堆疊](../UI/README.md#介面層堆疊)。堆疊負責 UI Only／DoNotLock、游標與立即及下一 Tick 的焦點。取消返回建立新的 entry World／Widget。EndPlay 先彈出主選單層，再清除退出 Timer、解除 Widget 來源事件與弱 owner、RemoveFromParent 並清空 UPROPERTY；Widget 不放在 GameInstance、跨 World 遮罩或 MoviePlayer 的持有鏈。開始、準備防重入、退出 click 等待（World timer 配合真實時間期限，避免長幀提早到期）、正常 QuitGame 與攝影棚檢查仍由既有 GameMode／GameFlow 處理。
 
 WBP 類別由入口 GameMode 硬引用供 Cook 收錄，不提前引用戰鬥角色、表格、動畫或完整回饋設定。WBP 缺少、父類別不符或必要控件契約錯誤時記錄 Error，不建立第二份原生選單。FlopAI 編輯可能附加 Editor metadata；本資產已加入 [定向清理工具](../Editor/README.md)，清理後須用新程序確認無缺失 import。
+
+### 主選單四項與對戰模式（第十七週實作測驗，2026-12-28）
+
+`WBP_EntryMenu` 主頁為 `Start`（單人對戰）、`Versus`（雙人對戰）、`Challenge`（挑戰關卡）、`Exit`（離開遊戲）；挑戰頁為 `ChallengeFastHalf`（挑戰 1）、`ChallengeIronWall`（挑戰 2）、`ChallengeTimedHp`（挑戰 3）、`Back`（返回），挑戰頁按鈕在 Designer 預設 Collapsed。全部為 BindWidget、外觀複製 `Start`、Is Focusable 關閉。Up／Left 往前、Down／Right／Tab 往後，只在目前頁循環；Enter 等同點擊；切頁與返回都播選項切換音效，返回停在〈挑戰關卡〉。不新增 Esc 返回。
+
+對戰模式為 `FTndaMatchRequest`（`TndaMatchTypes.h`）：`bVersus` 與 `ETndaChallengeMode`。按鈕經 `AEntryGameMode::HandleMatchRequested()` 交給 `BeginMatchFromEntry(World, Request)`，與原開始流程共用退出等待與防重入。請求成立才寫入 `RequestedMatch`；`AbortPreparation()`、準備失敗與 `Deinitialize()` 清回預設，新請求一定覆寫，所以上一場的特殊規則不會殘留。`GetRequestedMatch()` 在沒有成立中的請求時回傳預設值。stage1 的 `AFightingGameMode::InitGame()`（早於玩家登入與 CPU 生成）讀取一次存入 `ActiveMatch`，記 `Match mode applied: versus=… challenge=… source=menu|direct`；〈再來一局〉留在同一 World，模式不變。
+
+新增挑戰：列舉最後加值 → WBP 挑戰頁加按鈕（放在 `Back` 前）→ `TndaEntryMenuWidget` 的挑戰頁清單與對應請求 → 戰鬥端依 `GetActiveChallenge()` 套用規則。
 
 本輪建置及實測狀態見 [完整驗證](../../../.scratch/week-17-game-flow/verification.md)；重跑及人工案例見 [操作指南](../../../.scratch/week-17-game-flow/verification-brief.md)。
 
@@ -41,7 +49,7 @@ Standalone 若在〈開始對戰〉載入時出現缺失的 `/Script/FlopAI`，�
 
 entry 的兩個選項在滑鼠移入、方向鍵或 Tab 切換時播放 `/Game/Fighting/Audio/Select`；每次移入／切換一次，初始焦點與滑鼠停留不觸發。音效由 GameFlow 持有獨立硬參照供 Cook 收錄，也供暫停選單共用。見[切換音效規格](../../../.scratch/ui-item-change-sound/spec.md)與[人工測試](../../../.scratch/ui-item-change-sound/verification-brief.md)。
 
-`/Game/Fighting/entry` 使用 `AEntryGameMode`：左側 WBP 選單提供〈開始對戰〉與〈離開遊戲〉；右側主選單攝影棚由關卡放置一名 `AEntryPreviewActor`、唯一一台 `CameraActor` 與可自行增減的燈光。GameMode 只選用關卡攝影機，不在執行時生成這三類物件。製作者在 Editor 的 `EntryStudio` Outliner 資料夾調整角色、鏡頭及燈光；展示角色的 `PreviewMesh` 元件設定 Quinn Mesh，Actor 的 `Preview Montage` 設定 `/Game/Fighting/Anims/Menu/AM_MenuPreviewLoop`。配套 `/Game/Fighting/Anims/Menu/AS_MenuPreviewLoop` 保留原始 `AS_ComboHands` 的 66 幀，再加 18 幀漸變回起始姿勢，消除重播時的跳姿勢。展示不產生戰鬥角色、控制器或攻擊回饋。方向鍵、Tab、Enter 與滑鼠可操作；開始統一交給 `AEntryGameMode::HandleStartRequested`。
+`/Game/Fighting/entry` 使用 `AEntryGameMode`：左側 WBP 選單提供〈單人對戰〉〈雙人對戰〉〈挑戰關卡〉〈離開遊戲〉（見下方「主選單四項與對戰模式」）；右側主選單攝影棚由關卡放置一名 `AEntryPreviewActor`、唯一一台 `CameraActor` 與可自行增減的燈光。GameMode 只選用關卡攝影機，不在執行時生成這三類物件。製作者在 Editor 的 `EntryStudio` Outliner 資料夾調整角色、鏡頭及燈光；展示角色的 `PreviewMesh` 元件設定 Quinn Mesh，Actor 的 `Preview Montage` 設定 `/Game/Fighting/Anims/Menu/AM_MenuPreviewLoop`。配套 `/Game/Fighting/Anims/Menu/AS_MenuPreviewLoop` 保留原始 `AS_ComboHands` 的 66 幀，再加 18 幀漸變回起始姿勢，消除重播時的跳姿勢。展示不產生戰鬥角色、控制器或攻擊回饋。方向鍵、Tab、Enter 與滑鼠可操作；開始統一交給 `AEntryGameMode::HandleMatchRequested`。
 
 `entry` 若缺少或重複展示角色／攝影機，或展示 Mesh／Montage 缺少、骨架不符，Output Log 會指出配置問題，不以 C++ 補生；選單仍可操作。修改關卡後以 PIE 檢查構圖與循環，再儲存關卡。選單攝影棚的調整規格與本輪驗證見[後續調整](../../../.scratch/week-17-entry-studio/spec.md)及[驗證紀錄](../../../.scratch/week-17-entry-studio/verification.md)。
 

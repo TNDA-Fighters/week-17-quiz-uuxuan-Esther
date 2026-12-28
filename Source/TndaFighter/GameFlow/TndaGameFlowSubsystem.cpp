@@ -188,6 +188,7 @@ void UTndaGameFlowSubsystem::Deinitialize() {
   ReleaseCombatResources();
   bLoadingPresentationActive = false;
   bMatchRequestActive = false;
+  RequestedMatch = FTndaMatchRequest();
   bStageTravelPending = false;
   bViewportHandoffStarted = false;
   Super::Deinitialize();
@@ -441,19 +442,24 @@ bool UTndaGameFlowSubsystem::HasActiveStageMusic() const {
          CurrentMusic->IsPlaying();
 }
 
-bool UTndaGameFlowSubsystem::BeginMatchFromEntry(UWorld *EntryWorld) {
+bool UTndaGameFlowSubsystem::BeginMatchFromEntry(
+    UWorld *EntryWorld, const FTndaMatchRequest &Request) {
   if (bMatchRequestActive || bStageTravelPending || bFailurePresented ||
       PreparationState != ETndaCombatPreparationState::Idle ||
       !StartLoadingPresentation(EntryWorld)) {
     return false;
   }
   bMatchRequestActive = true;
+  // 請求成立才記下對戰模式；新請求一定覆寫舊值。
+  RequestedMatch = Request;
   PlayMenuClick();
   if (!SetupMoviePlayer()) {
     return false;
   }
-  UE_LOG(LogTndaFighter, Log, TEXT("Game flow: entry -> loading request=%d"),
-         PreparationSerial + 1);
+  UE_LOG(LogTndaFighter, Log,
+         TEXT("Game flow: entry -> loading request=%d versus=%d challenge=%s"),
+         PreparationSerial + 1, RequestedMatch.bVersus ? 1 : 0,
+         LexToString(RequestedMatch.Challenge));
   UGameplayStatics::OpenLevel(EntryWorld, TEXT("loading"));
   return true;
 }
@@ -532,6 +538,7 @@ void UTndaGameFlowSubsystem::ShowPreparationFailure(UWorld *World,
          PreparationSerial, *PreparationFailureReason);
   bFailurePresented = true;
   bMatchRequestActive = false;
+  RequestedMatch = FTndaMatchRequest();
   bStageTravelPending = false;
   ActiveLoadingWorld.Reset();
   ReleaseCombatResources();
@@ -1293,6 +1300,8 @@ void UTndaGameFlowSubsystem::AbortPreparation(UWorld *World,
   bFailureQuitRequested = false;
   PreparationFailureReason.Reset();
   bMatchRequestActive = false;
+  // 取消或回主選單後清回單人一般對戰，下一次請求由新選擇決定。
+  RequestedMatch = FTndaMatchRequest();
   bStageTravelPending = false;
   ActiveLoadingWorld.Reset();
   ReleaseCombatResources();

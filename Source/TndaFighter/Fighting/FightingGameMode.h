@@ -7,6 +7,7 @@
 #include "FightingRoundTypes.h"
 #include "FightingHUDState.h"
 #include "FightingFeedbackSettings.h"
+#include "GameFlow/TndaMatchTypes.h"
 #include "FightingGameMode.generated.h"
 
 class AFightingCameraActor;
@@ -30,6 +31,12 @@ class AFightingGameMode : public AGameModeBase
 public:
 	/** 啟用遊戲時間流程 Tick，不在暫停期間累計倒數。 */
 	AFightingGameMode();
+	/** 本 World 套用的對戰模式；InitGame 決定後整個 World 不變，〈再來一局〉也沿用。直接開 stage1 為單人一般對戰。 */
+	const FTndaMatchRequest& GetActiveMatch() const { return ActiveMatch; }
+	/** 雙人對戰：2P 操作原本的 CPU 角色。 */
+	bool IsVersusMatch() const { return ActiveMatch.bVersus; }
+	/** 目前挑戰種類；一般對戰為 None。 */
+	ETndaChallengeMode GetActiveChallenge() const { return ActiveMatch.Challenge; }
 	/** 每次 ROUND 開始及整場結果通知 Blueprint 從共用 DA 選 BGM；只在同步回呼期間接受交回。 */
 	UFUNCTION(BlueprintImplementableEvent, Category="Fighting Match|Feedback")
 	void ReceiveBgmCue(EFightingBgmCue Cue, int32 MatchSerial);
@@ -142,6 +149,8 @@ protected:
 	double RoundDurationSeconds = 60.0;
 	/** Preparing 超時及 READY 邊界使用 World 時間；必要物件失效立即停止流程。 */
 	virtual void Tick(float DeltaSeconds) override;
+	/** 比任何玩家登入與 CPU 生成都早：從 GameFlow 讀取一次本場對戰模式並記 Log，後續生成與規則都以此為準。 */
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	/** 世界開始遊戲時為本機 GameViewport 明確啟用 FPS 統計；無畫面輸出的執行環境安全略過。 */
 	virtual void BeginPlay() override;
 	/** 離開對戰 World 時停止兩條淡化音軌，不保留舊 Match 的音訊。 */
@@ -277,4 +286,6 @@ private:
 
 	/** 設定失敗後禁止接續生成，也避免 Unreal 重試玩家出生時反覆彈窗。 */
 	bool bStartupFailed = false;
+	/** InitGame 讀到的對戰模式；只在 InitGame 寫入一次。 */
+	FTndaMatchRequest ActiveMatch;
 };

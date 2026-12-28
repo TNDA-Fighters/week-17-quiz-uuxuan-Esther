@@ -666,6 +666,17 @@ void AFightingGameMode::FadeOutBgm()
 	}
 }
 
+void AFightingGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	// 只有主選單正式請求才帶模式；直接開 stage1 沒有請求身分，維持預設的單人一般對戰。
+	const UTndaGameFlowSubsystem* Flow = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTndaGameFlowSubsystem>() : nullptr;
+	const bool bFromMenu = Flow && Flow->IsMatchRequestActive();
+	ActiveMatch = bFromMenu ? Flow->GetRequestedMatch() : FTndaMatchRequest();
+	UE_LOG(LogTndaFighter, Log, TEXT("Match mode applied: versus=%d challenge=%s source=%s"),
+		ActiveMatch.bVersus ? 1 : 0, LexToString(ActiveMatch.Challenge), bFromMenu ? TEXT("menu") : TEXT("direct"));
+}
+
 void AFightingGameMode::BeginPlay()
 {
 	Super::BeginPlay();

@@ -51,7 +51,7 @@ void AEntryGameMode::BeginPlay()
 	MenuWidget = CreateWidget<UTndaEntryMenuWidget>(Controller, MenuWidgetClass);
 	if (!MenuWidget || !MenuWidget->InitializeMenu(this))
 	{
-		UE_LOG(LogTndaFighter, Error, TEXT("Entry UI requires WBP_EntryMenu with Start and Exit buttons"));
+		UE_LOG(LogTndaFighter, Error, TEXT("Entry UI requires WBP_EntryMenu with Start, Versus, Challenge, Exit, ChallengeFastHalf, ChallengeIronWall, ChallengeTimedHp and Back buttons"));
 		MenuWidget = nullptr;
 		return;
 	}
@@ -81,11 +81,11 @@ void AEntryGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void AEntryGameMode::HandleStartRequested()
+void AEntryGameMode::HandleMatchRequested(const FTndaMatchRequest& Request)
 {
 	if (bExitRequested || !MenuLayer.IsActive()) { return; }
 	UTndaGameFlowSubsystem* Flow = GetGameInstance()->GetSubsystem<UTndaGameFlowSubsystem>();
-	if (!Flow || !Flow->BeginMatchFromEntry(GetWorld()))
+	if (!Flow || !Flow->BeginMatchFromEntry(GetWorld(), Request))
 	{
 		UE_LOG(LogTndaFighter, Warning, TEXT("Entry start ignored: a preparation request is already active or viewport is unavailable"));
 	}

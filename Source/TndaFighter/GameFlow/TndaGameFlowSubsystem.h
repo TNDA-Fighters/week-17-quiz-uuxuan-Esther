@@ -7,6 +7,7 @@
 #include "TimerManager.h"
 #include "Containers/Ticker.h"
 #include "UI/TndaUILayerStack.h"
+#include "TndaMatchTypes.h"
 #include "TndaGameFlowSubsystem.generated.h"
 
 class SWidget;
@@ -40,8 +41,9 @@ public:
 	UTndaGameFlowSubsystem();
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
-	/** 主選單的唯一開始入口；先建立跨 World 遮罩，再進入真正的 loading 關卡。重複請求安全拒絕。 */
-	bool BeginMatchFromEntry(UWorld* EntryWorld);
+	/** 主選單的唯一開始入口；先建立跨 World 遮罩，再進入真正的 loading 關卡。重複請求安全拒絕。
+	 *  Request 為這次選擇的對戰模式（單人／雙人／挑戰），請求成立才保存，跟著請求跨過兩次切圖。 */
+	bool BeginMatchFromEntry(UWorld* EntryWorld, const FTndaMatchRequest& Request = FTndaMatchRequest());
 	/** loading World 開始非同步準備；完成後由其 GameMode 轉往 stage1。 */
 	void BeginLoadingPreparation(UWorld* LoadingWorld);
 	/** 只在 loading World 開始切向 stage1 前接受取消。 */
@@ -75,6 +77,8 @@ public:
 	UAudioComponent* PlayMenuItemChange();
 	/** 只表示來自 entry 的正式請求；直接 stage1 PIE 沒有此身分。 */
 	bool IsMatchRequestActive() const { return bMatchRequestActive; }
+	/** 本次主選單請求的對戰模式；沒有成立中的請求（直接開 stage1、已取消或失敗）一律回傳預設的單人一般對戰。 */
+	FTndaMatchRequest GetRequestedMatch() const { return bMatchRequestActive ? RequestedMatch : FTndaMatchRequest(); }
 	/** Loading GameMode 與戰鬥 GameMode 只依 Ready／Failed 推進，不繞過必要資源檢查。 */
 	ETndaCombatPreparationState GetCombatPreparationState() const { return PreparationState; }
 	bool IsStageTravelPending() const { return bStageTravelPending; }
@@ -214,6 +218,8 @@ private:
 	/** 跨 World 的遮罩與請求身分分開追蹤，直接 stage1 PIE 只有遮罩、沒有選單請求。 */
 	bool bLoadingPresentationActive = false;
 	bool bMatchRequestActive = false;
+	/** 與 bMatchRequestActive 同生同滅：請求成立時寫入，取消、失敗與 Deinitialize 時清回預設，避免下一場殘留特殊規則。 */
+	FTndaMatchRequest RequestedMatch;
 	bool bFailurePresented = false;
 	/** 有遮罩待揭幕；直接 PIE 也會設此旗標，但不代表已跨圖起播音樂。 */
 	bool bStageTravelPending = false;

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "UI/TndaUILayerStack.h"
+#include "TndaMatchTypes.h"
 #include "EntryGameMode.generated.h"
 
 class UTndaEntryMenuWidget;
@@ -16,8 +17,9 @@ class AEntryGameMode : public AGameModeBase
 
 public:
 	AEntryGameMode();
-	/** 只有仍持有頂層憑證且未進入退出等待時接受開始，致命清層後的舊事件無效。 */
-	void HandleStartRequested();
+	/** 只有仍持有頂層憑證且未進入退出等待時接受開始，致命清層後的舊事件無效。
+	 *  Request 為主選單選到的對戰模式（單人／雙人／挑戰），原樣交給 GameFlow 保管。 */
+	void HandleMatchRequested(const FTndaMatchRequest& Request);
 	/** 有效頂層只接受一次退出意圖，等待 click 播畢再離開。 */
 	void HandleExitRequested();
 	/** 只有有效頂層的選取變更可播音效；被致命框取代後不受理舊事件。 */

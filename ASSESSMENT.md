@@ -71,7 +71,7 @@
 | 1 | `docs: match-modes plan 與 spec`（2963ae5） | 第 1 張的需求與規格 |
 | 2 | `feat: match-modes 主選單四項與對戰模式`（9b1c543） | WBP_EntryMenu、TndaMatchTypes.h、選單、GameFlow、戰鬥 GameMode、README、本文件 |
 | 3 | `docs: versus-2p plan 與 spec`（3dfc55f） | 第 2 張的需求與規格 |
-| 4 | （待填）`feat: versus-2p 雙人對戰` | CPU 角色 2P 輸入與移動參數、CPU Controller、PlayerController 執行期 IMC、Battle HUD 文字、結果 Log、文件 |
+| 4 | `feat: versus-2p 雙人對戰`（14f7042） | CPU 角色 2P 輸入與移動參數、CPU Controller、PlayerController 執行期 IMC、Battle HUD 文字、結果 Log、文件 |
 
 ## 驗收項目
 

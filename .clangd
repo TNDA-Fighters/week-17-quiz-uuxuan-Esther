@@ -1,0 +1,23 @@
+# Unreal + clangd：UBT 能過的程式，clang 前端仍會在引擎標頭與 UHT 巨集誤報。
+# 真正編譯以 UnrealBuildTool 為準；此檔只讓編輯器診斷不要蓋過實際建置結果。
+
+CompileFlags:
+  Add:
+    - -Wno-invalid-constexpr
+    - -Wno-unknown-warning-option
+    - -Wno-ambiguous-reversed-operator
+    - -Wno-deprecated-anon-enum-enum-conversion
+    - -Wno-microsoft-unqualified-friend
+  Remove:
+    - /Yu*
+    - /Fp*
+    - /experimental:log
+    - /sourceDependencies
+    - /nologo
+
+Diagnostics:
+  UnusedIncludes: None
+  Suppress:
+    - invalid-constexpr
+    - unused-includes
+    - unknown_warning_option

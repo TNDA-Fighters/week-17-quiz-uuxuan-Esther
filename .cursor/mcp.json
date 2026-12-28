@@ -1,0 +1,15 @@
+{
+	"mcpServers": {
+		"unreal-mcp": {
+			"type": "http",
+			"url": "http://127.0.0.1:8000/mcp"
+		},
+		"flopperam-unreal": {
+			"type": "http",
+			"url": "https://agent.flopperam.com/mcp",
+			"headers": {
+				"Authorization": "Bearer ${env:FLOPAI_API_KEY}"
+			}
+		}
+	}
+}

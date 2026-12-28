@@ -1,0 +1,7 @@
+ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener
+1,基本攻擊,X,AM_Attack_01,1.0,0,None,1,hand_r,"head,pelvis,calf_l,calf_r","4,3",
+2,右腳踢頭,"6,X",AM_Attack_03,1.0,0,None,2,foot_r,"head,pelvis",,
+3,第二攻擊,Y,AM_Attack_02,1.0,0,UpperBodyCloseUp,3,hand_l,"head,pelvis,calf_l,calf_r",,
+4,連段二段,X,AM_Attack_02,1.0,0,UpperBodyCloseUp,3,hand_l,"head,pelvis,calf_l,calf_r","5,2",FALSE
+5,連段三段,X,AM_Attack_01,1.0,0,None,1,hand_r,"head,pelvis,calf_l,calf_r",,FALSE
+6,越頂,"6,Y",AM_CrossOver,1.0,0,None,,,,2,

@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TndaFighter 遊戲攻略 — week-17</title>
+<style>
+:root { font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; color: #203044; background: #f3f5f8; line-height: 1.8; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+html { scroll-behavior: smooth; }
+.layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 18px; background: #eaf1f8; border-right: 1px solid #dce3ec; }
+.brand { display: block; color: #123457; font-weight: 750; font-size: 1.15rem; text-decoration: none; padding: 0 10px; }
+.sidebar-note { color: #596b80; font-size: .9rem; padding: 0 10px; }
+.menu-button { display: none; position: fixed; top: 12px; right: 12px; z-index: 31; padding: 8px 14px; border: 1px solid #b9cce0; border-radius: 6px; background: #fff; color: #123457; font: inherit; cursor: pointer; }
+main { min-width: 0; width: 100%; max-width: 1280px; margin: 0 auto; padding: 40px clamp(24px, 4vw, 64px) 64px; background: #fff; }
+h1, h2, h3 { color: #123457; line-height: 1.4; scroll-margin-top: 24px; }
+h1 { font-size: 2rem; margin: 0 0 24px; }
+h2 { font-size: 1.5rem; border-bottom: 2px solid #dce6f0; margin-top: 48px; padding-bottom: 12px; }
+h3 { font-size: 1.15rem; margin-top: 32px; }
+p, ul, ol { margin: 16px 0; }
+li { margin: 5px 0; }
+a { color: #0865a9; text-underline-offset: 3px; overflow-wrap: anywhere; }
+a:hover { color: #004575; }
+a:focus-visible, .table-scroll:focus-visible { outline: 3px solid #338bc7; outline-offset: 3px; }
+code { font-family: Consolas, "Cascadia Code", monospace; font-size: .9em; background: #edf2f7; border-radius: 4px; padding: 2px 5px; overflow-wrap: anywhere; }
+pre { background: #15283d; color: #e8f0f8; padding: 18px 20px; border-radius: 8px; overflow-x: auto; line-height: 1.65; }
+pre code { background: none; padding: 0; color: inherit; white-space: pre; overflow-wrap: normal; }
+.table-scroll { overflow-x: auto; margin: 20px 0; border: 1px solid #dce3ec; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid #dce3ec; min-width: 120px; }
+th { background: #eaf1f8; color: #123457; font-weight: 650; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:nth-child(even) { background: #f8fafc; }
+td code { font-size: .88em; }
+blockquote { border-left: 4px solid #78a4c9; margin: 20px 0; padding: 2px 20px; background: #f4f8fc; }
+hr { border: 0; border-top: 1px solid #dce3ec; margin: 32px 0; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid #dce3ec; color: #596b80; font-size: .9rem; }
+@media (max-width: 720px) { main { margin: 0; padding: 24px 18px 40px; border: 0; border-radius: 0; } h1 { font-size: 1.6rem; } h2 { font-size: 1.3rem; } th, td { padding: 10px; } }
+@media print { :root { background: #fff; color: #000; } main { max-width: none; margin: 0; padding: 0; border: 0; } h2, h3 { break-after: avoid; } pre { white-space: pre-wrap; background: #f3f5f8; color: #000; } pre code { white-space: pre-wrap; } .table-scroll { overflow: visible; } th, td { min-width: 0; } a { color: #000; } }
+
+
+.sidebar nav { margin: 24px 0; }
+nav p { margin: 0 0 8px; padding: 0 10px; font-weight: 700; }
+nav ol { margin: 0; padding: 0; list-style: none; }
+nav li { margin: 4px 0; }
+nav a { display: block; padding: 8px 10px; border-left: 3px solid transparent; border-radius: 0 5px 5px 0; color: #465c73; text-decoration: none; }
+nav a:hover { background: #dce8f4; }
+nav a.active { background: #d3e4f4; border-left-color: #0865a9; color: #123457; font-weight: 700; }
+td, th { overflow-wrap: anywhere; }
+table { min-width: 680px; }
+@media (max-width: 960px) { .layout { display: block; } .sidebar { position: fixed; z-index: 30; left: 0; width: min(88vw, 300px); transform: translateX(-105%); transition: transform .2s; box-shadow: 8px 0 24px #20304426; } .sidebar.open { transform: none; } .menu-button { display: block; } main { padding-top: 72px; } h1, h2, h3 { scroll-margin-top: 72px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .sidebar { transition: none; } }
+@media print { .sidebar, .menu-button { display: none; } .layout { display: block; } table { min-width: 0; } th, td { padding: 7px; font-size: 9pt; } }
+</style>
+</head>
+<body>
+<button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false">章節導覽</button>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="#tndafighter-遊戲攻略--week-17">TndaFighter 遊戲攻略</a>
+<p class="sidebar-note">week-17 · 招式與對打攻略</p>
+<nav aria-label="攻略章節"><p>章節目錄</p><ol><li><a href="#招式指令表">招式指令表</a></li>
+<li><a href="#幾秒內按才接得出來">幾秒內按，才接得出來？</a></li>
+<li><a href="#指令怎麼看鍵盤怎麼按">指令怎麼看、鍵盤怎麼按</a></li>
+<li><a href="#單招數值">單招數值</a></li>
+<li><a href="#四條接招路線">四條接招路線</a></li>
+<li><a href="#幀優勢怎麼算先找出誰先恢復">幀優勢怎麼算：先找出誰先恢復</a></li>
+<li><a href="#對打時怎麼破對方連招">對打時怎麼破對方連招</a></li>
+<li><a href="#練習與觀察">練習與觀察</a></li></ol></nav>
+</aside>
+<main>
+<h1 id="tndafighter-遊戲攻略--week-17">TndaFighter 遊戲攻略 — week-17</h1>
+<p>先從 <code>entry</code> 選〈開始對戰〉，等 <code>stage1</code> 出現 FIGHT 再操作。先看下面的招式指令表練習，後面的單招數值與幀優勢可用來研究攻防。</p>
+<h2 id="招式指令表">招式指令表</h2>
+<p><strong>搖桿 X：輕攻擊，鍵盤 <code>&lt;U&gt;</code>。</strong></p>
+<p><strong>搖桿 Y：重攻擊，鍵盤 <code>&lt;I&gt;</code>。</strong></p>
+<p><code>⮕</code> 表示<strong>朝向對手的前方向</strong>；<code>⮕X</code>／<code>⮕Y</code> 是按住前方向再按 X／Y。<code>→</code> 表示依序按下一個指令，每次攻擊鍵都要先放開再按。自己在對手左側時，前方向通常是 <code>D</code>；在右側時通常是 <code>A</code>，<strong>繞到身後要換方向鍵</strong>。純 X／Y 可先放開方向，以免選到前＋攻擊的招式。</p>
+<div class="table-scroll" role="region" aria-label="招式指令表" tabindex="0"><table>
+<thead>
+<tr>
+<th>招式名稱</th>
+<th>指令</th>
+<th>動作</th>
+<th>接招輸入時限</th>
+<th>使用重點</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>連打突馳</strong></td>
+<td><code>X → X → X</code></td>
+<td>右拳・左拳・右拳（連打推進）</td>
+<td>第一拳開始後約 <strong>0.033～0.383 秒</strong>按第二次 X；第二拳開始後約 <strong>0.050～0.467 秒</strong>按第三次 X。</td>
+<td>邊打邊往前位移，壓迫感強，可將對手逼向版邊；三段全中合計 <strong>40</strong> 傷害。</td>
+</tr>
+<tr>
+<td><strong>雙連打</strong></td>
+<td><code>X → Y</code></td>
+<td>右拳・左拳（雙拳快攻）</td>
+<td>第一拳開始後約 <strong>0.033～0.383 秒</strong>按 Y。</td>
+<td>兩段快攻收尾，全中合計 <strong>30</strong> 傷害。</td>
+</tr>
+<tr>
+<td><strong>迴天崩落</strong></td>
+<td><code>X → X → ⮕X</code></td>
+<td>右拳・左拳・轉身下壓踢</td>
+<td>第一拳開始後約 <strong>0.033～0.383 秒</strong>按第二次 X；第二拳開始後約 <strong>0.050～0.467 秒</strong>按 ⮕X。</td>
+<td>第二拳後改接踢擊，全中合計 <strong>45</strong> 傷害；踢擊被防住後破綻較大。</td>
+</tr>
+<tr>
+<td><strong>劈山腿</strong></td>
+<td><code>⮕X</code></td>
+<td>單發轉身下壓踢</td>
+<td>單招，<strong>沒有連續輸入時限</strong>；角色可行動時，按住前方向再按 X。</td>
+<td>單發 <strong>15</strong> 傷害；可用來抓對手破綻，揮空或被防住後要小心反擊。</td>
+</tr>
+<tr>
+<td><strong>閃後步</strong></td>
+<td><code>⮕Y</code></td>
+<td>跳到對手身後</td>
+<td>單招，<strong>沒有連續輸入時限</strong>；角色可行動時，按住前方向再按 Y。</td>
+<td>越頂換邊，本身無傷害；能否跳到身後取決於距離與場地。</td>
+</tr>
+<tr>
+<td><strong>回身劈山</strong></td>
+<td><code>⮕Y → ⮕X</code></td>
+<td>繞背接下壓踢</td>
+<td>閃後步開始後約 <strong>0.133～0.600 秒</strong>內，<strong>已越過對手才可按新的 ⮕X</strong>；落地接招標記約在 <strong>0.533 秒</strong>，實際踢出還須落地站穩。</td>
+<td>換邊後朝對手接踢，合計 <strong>15</strong> 傷害；落地仍須在擂台內，不能保證踢中。</td>
+</tr>
+</tbody></table></div>
+<h2 id="幾秒內按才接得出來">幾秒內按，才接得出來？</h2>
+<p><strong>每一段都從「該段動作開始」重新計時，不是從第一個按鍵一路累計。</strong> 上表依 <strong>2026-10-14 從 TndaFighter Editor 唯讀匯出的 Montage Notify 與 <code>DT_Command</code> 設定</strong>換算；四份 Montage 的 <code>RateScale</code> 與正式招式的 <code>PlayRate</code> 都是 1，秒數為正常播放速度下的遊戲時間，四捨五入到小數三位。窗口包含起點、<strong>不包含關窗時刻</strong>，練習時不要壓最後一刻。</p>
+<ul>
+<li><strong>第一拳接第二段</strong>：第 2 幀開始受理，第 23 幀關窗，也就是第一拳開始後約 <strong>0.033 秒起、0.383 秒前</strong>按 X 或 Y。若先預約，約 <strong>0.250 秒</strong>開始第二段。</li>
+<li><strong>第二拳接第三段</strong>：第 3 幀開始受理，第 28 幀關窗，也就是第二拳開始後約 <strong>0.050 秒起、0.467 秒前</strong>按 X 或 ⮕X。若先預約，約 <strong>0.333 秒</strong>開始第三段。</li>
+<li><strong>閃後步接劈山腿</strong>：時間標記在第 8 幀開始受理、第 36 幀關窗，也就是起招後約 <strong>0.133 秒起、0.600 秒前</strong>；但必須已越過對手才受理。第 32 幀（約 <strong>0.533 秒</strong>）起，還要落地站穩、仍在對手另一側且腳下是擂台，才會接出踢擊；若正好在第 32 幀站穩，落地後約有 <strong>0.067 秒</strong>（4f）可輸入，站穩較晚則更短。建議越過對手後就先預約，不要等落地才按。</li>
+</ul>
+<p>例如練<strong>連打突馳</strong>：按 U 出第一拳，約 <strong>0.15 秒後</strong>放開再按 U 預約第二拳；看到第二拳開始，再等約 <strong>0.15 秒</strong>放開重按 U 預約第三拳。這個節奏落在兩段受理窗口內；不要一開始就把三次 U 全按完，也不要等整招收完才按。</p>
+<p>練<strong>回身劈山</strong>時，自己在左側先按 <code>D＋I</code>；跳過對手到右側後，在關窗前改按 <code>A＋U</code>。可以在已越過、尚未落地時先預約，等站穩才踢；還沒越過就按不會受理。</p>
+<p><strong>預約保留 0.5 秒，是按下有效下一招後的保存期限，不是任意兩次按鍵都能相隔 0.5 秒。</strong> 太早按、超過關窗時間，或被打斷，都接不出原本的連招。接出招式也不代表每段都會命中；距離、防禦與按鍵時機仍會影響結果。</p>
+<p>下面沿用 <code>6,X</code>／<code>6,Y</code> 記法，分別等同指令表的 <code>⮕X</code>／<code>⮕Y</code>；資料名稱「右腳踢頭」對應<strong>劈山腿</strong>，「越頂」對應<strong>閃後步</strong>。招式名稱用於本攻略，資料表仍沿用既有名稱。</p>
+<h2 id="指令怎麼看鍵盤怎麼按">指令怎麼看、鍵盤怎麼按</h2>
+<div class="table-scroll" role="region" aria-label="攻略資料表 1" tabindex="0"><table>
+<thead>
+<tr>
+<th>記號</th>
+<th>意義</th>
+<th>鍵盤操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>X</code></td>
+<td>輕攻擊（第一攻擊）</td>
+<td><code>U</code>，不是鍵盤 X</td>
+</tr>
+<tr>
+<td><code>Y</code></td>
+<td>重攻擊（第二攻擊）</td>
+<td><code>I</code>，不是鍵盤 Y</td>
+</tr>
+<tr>
+<td><code>6</code></td>
+<td>朝向對手的相對前方</td>
+<td>通常在對手左側按 <code>D</code>，右側按 <code>A</code></td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>遠離對手的相對後方／防禦</td>
+<td>通常在對手左側按住 <code>A</code>，右側按住 <code>D</code></td>
+</tr>
+<tr>
+<td><code>6,X</code>／<code>6,Y</code></td>
+<td>按住前方向，再按攻擊</td>
+<td>前方向＋<code>U</code>／前方向＋<code>I</code>；不必按鍵盤數字 6</td>
+</tr>
+<tr>
+<td><code>→</code></td>
+<td>在上一招的接招窗口輸入下一招</td>
+<td>每次攻擊鍵放開後再按；不是同時按完整串</td>
+</tr>
+<tr>
+<td><code>[id=N]</code></td>
+<td>實際選中的招式 ID</td>
+<td>同樣按 X，在不同連段位置會選到 ID 1、4、5</td>
+</tr>
+</tbody></table></div>
+<p>前後方向依雙方當下位置判定，<strong>換邊後要換鍵</strong>。要穩定出純 X／Y，可先放開方向；尤其待機時前＋U 會出 ID 2，前＋I 會出 ID 6。手把的左側面鍵對應 X、上側面鍵對應 Y，左類比或十字鍵控制方向。</p>
+<h2 id="單招數值">單招數值</h2>
+<p><code>Damage</code> 是未防住時的扣血量；<code>Hitstun</code> 是挨打後不能行動的時間；<code>Blockstun</code> 是成功防禦後不能出招的時間。硬直單位為設計幀（f），<strong>60f＝1 遊戲秒</strong>，例如 30f＝0.5 秒。防禦成功不扣血；後續再次命中時，硬直依該擊重新計時，不把各段數字相加。</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 2" tabindex="0"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>招式／指令</th>
+<th align="right">Damage</th>
+<th align="right">Hitstun</th>
+<th align="right">Blockstun</th>
+<th>起手與後續</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>基本攻擊 <code>X</code></td>
+<td align="right">10</td>
+<td align="right">29f</td>
+<td align="right">26f</td>
+<td>可單獨起手；接 X〔4〕或 Y〔3〕</td>
+</tr>
+<tr>
+<td>4</td>
+<td>連段二段 <code>X</code></td>
+<td align="right">20</td>
+<td align="right">32f</td>
+<td align="right">28f</td>
+<td>只能由 ID 1 接入；接 X〔5〕或 6,X〔2〕</td>
+</tr>
+<tr>
+<td>5</td>
+<td>連段三段 <code>X</code></td>
+<td align="right">10</td>
+<td align="right">29f</td>
+<td align="right">26f</td>
+<td>只能由 ID 4 接入；本串結束</td>
+</tr>
+<tr>
+<td>3</td>
+<td>第二攻擊 <code>Y</code></td>
+<td align="right">20</td>
+<td align="right">32f</td>
+<td align="right">28f</td>
+<td>可單獨起手，或由 ID 1 接入；本串結束</td>
+</tr>
+<tr>
+<td>2</td>
+<td>右腳踢頭 <code>6,X</code></td>
+<td align="right">15</td>
+<td align="right">49f</td>
+<td align="right">46f</td>
+<td>可單獨起手，或由 ID 4／6 接入；本串結束</td>
+</tr>
+<tr>
+<td>6</td>
+<td>越頂 <code>6,Y</code></td>
+<td align="right">0（無攻擊判定）</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td>可單獨起手；越過對手並落地後可接 6,X〔2〕</td>
+</tr>
+</tbody></table></div>
+<p>ID 4 雖然按的是 X，傷害與硬直卻和 Y〔3〕相同；ID 5 則和 X〔1〕相同。越頂的「—」表示不產生命中或防禦硬直。</p>
+<h2 id="四條接招路線">四條接招路線</h2>
+<p>合計傷害以每個有傷害的段落都命中、對手未防禦且剩餘 HP 足夠計算。<strong>接出動畫不代表命中，合法接招也不一定是真連段</strong>；真連段是對手在兩次命中之間始終沒有脫離 Hitstun。</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 3" tabindex="0"><table>
+<thead>
+<tr>
+<th>路線</th>
+<th>鍵盤輸入</th>
+<th>逐段傷害／合計</th>
+<th>使用重點</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>X[id=1] → X[id=4] → X[id=5]</code></td>
+<td><code>U → U → U</code>，第三次不按前方向</td>
+<td>10＋20＋10＝<strong>40</strong></td>
+<td>基本三段；近距、及時接招有真連段驗證。第三段後再按 X，必須等收招後才能另起 ID 1。</td>
+</tr>
+<tr>
+<td><code>X[id=1] → Y[id=3]</code></td>
+<td><code>U → I</code></td>
+<td>10＋20＝<strong>30</strong></td>
+<td>兩段收尾；ID 3 沒有後續分支。按目前幀表，及早接入時第二擊可落在首擊 Hitstun 內；拖到窗口尾端就不能保證。</td>
+</tr>
+<tr>
+<td><code>X[id=1] → X[id=4] → 6,X[id=2]</code></td>
+<td><code>U → U → 前方向＋U</code></td>
+<td>10＋20＋15＝<strong>45</strong></td>
+<td>第二段期間輸入前＋U 預約踢擊；近距有真連段驗證。傷害較高，但踢擊被防住後的破綻也大。</td>
+</tr>
+<tr>
+<td><code>6,Y[id=6] → 6,X[id=2]</code></td>
+<td><code>前方向＋I → 越過後換按新的前方向＋U</code></td>
+<td>0＋15＝<strong>15</strong></td>
+<td>換邊接踢。必須先越過對手，才能預約；落地站穩在擂台內才接出。越頂不造成硬直，對手仍可應對，不能當成兩擊真連段。</td>
+</tr>
+</tbody></table></div>
+<p>接招可在 <code>Preorder</code> 窗口先輸入，預約最多保留 0.5 遊戲秒，到 <code>Enable</code> 才執行；到 <code>Disable</code> 就關閉。不要等整個動作播完才按下一招，也不要一開始就把三次 U 全按完：窗口未開時不受理，預約只保留一筆。練習時看 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md#link%E6%8E%A5%E6%8B%9B%E8%BC%B8%E5%85%A5">Combat Debug 的 Link 與 Buffer</a>，確認下一招有沒有存入。</p>
+<p>越頂例子：自己原本在左側，按 D＋I 起跳；越到右側後，改按 A＋U 預約朝左踢。尚未越過就按，預約會被拒絕；落地被推回原側、落到牆頂或場外也不能照這條路線接。即使成功轉身接踢，仍要看落點與距離，不能保證踢中。</p>
+<h2 id="幀優勢怎麼算先找出誰先恢復">幀優勢怎麼算：先找出誰先恢復</h2>
+<p><strong>幀優勢就是「這次攻防結束時，誰能提早幾幀開始下一個動作」。</strong> 以下固定把出這一招的人叫作「攻擊方」，被打或擋住的人叫作「防守方」。數字從攻擊方視角表示：<code>+3</code> 是攻擊方早 3f 恢復；<code>−2</code> 是防守方早 2f 恢復；<code>0</code> 是同時恢復。它不會替角色加速，也不會額外增加傷害。</p>
+<h3 id="先對照-montage動作長度與-notify-各自告訴你什麼">先對照 Montage：動作長度與 Notify 各自告訴你什麼</h3>
+<p><strong>請先把兩個角色分開看：Montage 決定「我還要多久才能收完招」；Hitstun／Blockstun 決定「對手被碰到後，還要多久才能動」。幀優勢就是比較這兩個人的等待時間。</strong> 只看動畫長度，或只看硬直數字，都少了一半資訊。</p>
+<p>在 Unreal Editor 開啟 <code>AM_Attack_01</code>、<code>AM_Attack_02</code>、<code>AM_Attack_03</code>，一起看動畫預覽、時間軸與 Notifies 軌道。下表使用「從這份 Montage 開始播放，經過多少設計幀」，不是來源 <code>MM_Attack_*</code> Sequence 的原始影格編號。若時間軸顯示秒數，用 <strong>秒數 × 60</strong> 對照；例如 0.25 秒就是 15f。以下按目前正式播放設定計算。</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 4" tabindex="0"><table>
+<thead>
+<tr>
+<th>Montage／對應招式</th>
+<th>整招長度（含淡出）</th>
+<th>Damage 開始 → 結束</th>
+<th align="right">Preorder</th>
+<th align="right">Enable</th>
+<th align="right">Disable</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AM_Attack_01</code>：X〔1〕、第三段 X〔5〕</td>
+<td>30f＝0.5 秒</td>
+<td>7f → 12f</td>
+<td align="right">2f</td>
+<td align="right">15f</td>
+<td align="right">23f</td>
+</tr>
+<tr>
+<td><code>AM_Attack_02</code>：Y〔3〕、第二段 X〔4〕</td>
+<td>40f≈0.6667 秒</td>
+<td>10f → 17f</td>
+<td align="right">3f</td>
+<td align="right">20f</td>
+<td align="right">28f</td>
+</tr>
+<tr>
+<td><code>AM_Attack_03</code>：6X〔2〕</td>
+<td>70f≈1.1667 秒</td>
+<td>14f → 28f</td>
+<td align="right">6f</td>
+<td align="right">32f</td>
+<td align="right">44f</td>
+</tr>
+<tr>
+<td><code>AM_CrossOver</code>：閃後步〔6〕</td>
+<td>45f＝0.750 秒</td>
+<td>無攻擊判定；離地段 8f → 32f</td>
+<td align="right">8f（另須越過對手）</td>
+<td align="right">32f（另須落地站穩）</td>
+<td align="right">36f</td>
+</tr>
+</tbody></table></div>
+<p>表中的標記要這樣讀：</p>
+<ul>
+<li><strong>Damage 開始</strong>：攻擊判定開始有效。拳腳必須實際碰到對手，才從接觸當下計算硬直；揮空沒有對手硬直。下面先用近距、開始判定就碰到的例子。</li>
+<li><strong>Damage 結束</strong>：這次攻擊不再能打中人。<strong>不代表角色已收完招，也不代表對手硬直到期。</strong> 例如 X 的判定在 12f 結束，但攻擊方還要到 30f 才能自由行動。</li>
+<li><strong>CommandLink Preorder</strong>：開始可以預約合法的下一招，並非立刻出招。</li>
+<li><strong>CommandLink Enable</strong>：允許交接到合法的下一招。<strong>接招權限不等於自由行動權限</strong>；例如 X〔1〕在 15f 能接 ID 4／3，但單發 X 不接招時仍要等到 30f。</li>
+<li><strong>CommandLink Disable</strong>：接招窗口關閉，清掉預約。這也不是整招結束；X 在 23f 關窗，還有 7f 才收完。</li>
+</ul>
+<p>有 Link Notify 仍須招式表允許後續分支：同用 <code>AM_Attack_01</code>，ID 1 能接招，ID 5 卻沒有下一段；ID 2 的 Montage 也有標記，但招式表沒有後續分支。不能只看 Enable 就認定每招都能取消收尾。</p>
+<p><strong>Hitstun／Blockstun 的長度來自傷害資料表，不是 Damage Notify 那條區間的長度。</strong> X 的 Damage 只有 <code>12−7＝5f</code>，表示這 5f 內有機會打中；防住後的 26f 硬直，是另一筆資料。兩者用途不同，不能拿 5f 代替 26f。</p>
+<h3 id="跟著-am_attack_01-看一次為什麼-x-是-3">跟著 AM_Attack_01 看一次：為什麼 X 是 +3</h3>
+<p>先只按一次 X，不接第二招，並假設在 7f 就被對手防住。下面箭頭只表示先後，<strong>不是等比例刻度</strong>；所有時刻共用起招時的 0f。</p>
+<pre><code class="language-text">攻擊方的 AM_Attack_01：
+0f 起招 → 7f Damage 開始／被擋 → 12f Damage 結束 → 30f 整招收完
+          └──────── 從被擋這一刻起，自己還要等 23f ────────┘
+
+防守方的 Blockstun：
+          7f 開始防禦硬直 ─────── 等 26f ───────→ 33f 恢復
+
+接招標記（另一件事）：2f Preorder → 15f Enable → 23f Disable
+</code></pre>
+<p>把播放游標依序停在下列位置，就能把動畫和算法接起來：</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 5" tabindex="0"><table>
+<thead>
+<tr>
+<th>游標時刻</th>
+<th>攻擊方正在發生什麼</th>
+<th>防守方正在發生什麼</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>7f</td>
+<td>Damage 開始；這個例子在此刻碰到對手。整招還剩 <code>30−7＝23f</code>。</td>
+<td>被擋住的這一刻開始計時，必須等 26f。</td>
+</tr>
+<tr>
+<td>12f</td>
+<td>Damage 結束，拳頭不再有這次攻擊判定；整招仍沒收完。</td>
+<td>硬直才過了 <code>12−7＝5f</code>，還剩 <code>26−5＝21f</code>。</td>
+</tr>
+<tr>
+<td>15f</td>
+<td>Enable 開啟；若有合法預約，可轉接下一招。本例不接，繼續播。</td>
+<td>硬直還剩 <code>26−(15−7)＝18f</code>。</td>
+</tr>
+<tr>
+<td>23f</td>
+<td>Disable 關閉；整招還剩 <code>30−23＝7f</code>。</td>
+<td>硬直還剩 <code>26−(23−7)＝10f</code>。</td>
+</tr>
+<tr>
+<td>30f</td>
+<td>整招收完，可以開始新動作。</td>
+<td>從 7f 到現在只等了 23f，還欠 <code>26−23＝3f</code>。</td>
+</tr>
+<tr>
+<td>33f</td>
+<td>已經能行動 3f。</td>
+<td>26f 硬直終於結束，也能行動。</td>
+</tr>
+</tbody></table></div>
+<p>所以，<strong>30f～33f 是「我能動，對手還不能動」的 3f，這就叫攻擊方 +3f。</strong> 不必先背公式，先在兩條時間線上找出誰先恢復。</p>
+<h3 id="換成-am_attack_0203為什麼變成負數">換成 AM_Attack_02、03：為什麼變成負數</h3>
+<p>Y〔3〕使用 <code>AM_Attack_02</code>。同樣只出一招、在第一個有效時刻被防住：</p>
+<pre><code class="language-text">攻擊方：0f 起招 → 10f 被擋 → 17f Damage 結束 → 40f 整招收完
+防守方：           10f 開始硬直 ── 等 28f ──→ 38f 恢復
+
+只看被擋之後的等待：攻擊方等 40−10＝30f；防守方等 28f。
+38f～40f：防守方可以動，攻擊方還不能動，共 2f。
+</code></pre>
+<p>因為數字固定從攻擊方看，<strong>對手早動 2f，自己就是 −2f</strong>。這裡的 Enable 在 20f、Disable 在 28f，都不會把單發 Y 的恢復時刻改成 20f 或 28f。若是同動畫的連段二段 X〔4〕真的接出第三段，才要改追第三段的時間線。</p>
+<p>6X〔2〕使用 <code>AM_Attack_03</code>：</p>
+<pre><code class="language-text">攻擊方：0f 起招 → 14f 被擋 → 28f Damage 結束 → 70f 整招收完
+防守方：           14f 開始硬直 ── 等 46f ──→ 60f 恢復
+
+只看被擋之後的等待：攻擊方等 70−14＝56f；防守方等 46f。
+60f～70f：防守方可以動，攻擊方還不能動，共 10f。
+</code></pre>
+<p>所以攻擊方是 <strong>−10f</strong>。46f 的 Blockstun 看起來很長，但自己的動作在碰到對手後還剩 56f，仍比對手多等 10f。這也是為什麼不能只比較三招的 Blockstun 大小。</p>
+<p>目前三招的 30／40／70f 已是完整收尾時刻，<strong>不要再把 Blend Out 的 4／7／9f 加一次</strong>。在 Editor 拖動游標可以看姿勢與標記；對手的硬直、實際碰撞時刻與誰先恢復，則要進遊戲看 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md#frame-bar">Frame Bar</a>。動畫預覽裡看起來已經收拳，不足以判定恢復行動。</p>
+<h3 id="再把時間線整理成數字分清楚時刻與持續時間">再把時間線整理成數字：分清楚「時刻」與「持續時間」</h3>
+<p>把起招瞬間設為時間線的 <strong>0f</strong>，之後都用「從起招開始，已經過幾個設計幀」表示時刻。這裡的 f 是 1/60 遊戲秒，不是螢幕實際 FPS；用 120 FPS 玩，也不會把 26f 的 Blockstun 變成一半。</p>
+<p>例如 X 的資料寫「發生 8f」，是把起招所在的第一格算作第 1 格：第一格從 0f 開始，第八格從 7f 開始。因此以下計算使用 <strong>接觸時刻 7f</strong>，不再把 8 代進去，避免多算一幀。</p>
+<p>要算一招的幀優勢，先準備三個數字：</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 6" tabindex="0"><table>
+<thead>
+<tr>
+<th>要找的數字</th>
+<th>代表什麼</th>
+<th>X 被防住的例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>接觸時刻</td>
+<td>從起招到這一擊實際碰到對手，經過多久</td>
+<td>7f</td>
+</tr>
+<tr>
+<td>攻擊方恢復時刻</td>
+<td>這招完整收尾、攻擊方可以重新行動的時刻；包含動畫淡出</td>
+<td>30f</td>
+</tr>
+<tr>
+<td>防守方硬直長度</td>
+<td>從接觸開始，要再等多久才能行動；防住用 Blockstun，挨打用 Hitstun</td>
+<td>Blockstun＝26f</td>
+</tr>
+</tbody></table></div>
+<p>Damage 不參與這個計算。接招窗口關閉也不代表已經恢復：例如 X 的窗口在 23f 關閉，但完整收招要到 30f。若中途成功接下一招，就要沿著下一招繼續算，不能仍拿原本的 30f 當作整串結束。</p>
+<h3 id="把公式一步一步組起來">把公式一步一步組起來</h3>
+<ol>
+<li>防守方從「接觸那一刻」才開始硬直，所以：<strong>防守方恢復時刻＝接觸時刻＋硬直長度</strong>。</li>
+<li>把雙方恢復時刻放在同一條時間線上。時刻數字較小的人先恢復。</li>
+<li>為了讓攻擊方先恢復時得到正數，定義：<strong>攻擊方幀優勢＝防守方恢復時刻−攻擊方恢復時刻</strong>。</li>
+</ol>
+<p>代入第 1 步，就得到完整公式：</p>
+<pre><code class="language-text">攻擊方幀優勢＝接觸時刻＋防守方硬直長度−攻擊方恢復時刻
+
+也可以全部從接觸那一刻開始算：
+攻擊方剩餘收招時間＝攻擊方恢復時刻−接觸時刻
+攻擊方幀優勢＝防守方硬直長度−攻擊方剩餘收招時間
+</code></pre>
+<p>後一種算法的意思是：「碰到對手之後，他還要等多久？我還要等多久？」比較這兩段等待，就知道誰先動。</p>
+<h3 id="三招被防住3210-從哪裡來">三招被防住：+3、−2、−10 從哪裡來</h3>
+<p>以下採目前幀表與既有近距 85 cm、60 Hz 驗證條件，假設都在第一個有效攻擊時刻接觸，而且這招直接收尾、不接下一段。</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 7" tabindex="0"><table>
+<thead>
+<tr>
+<th>招式</th>
+<th align="right">發生（第幾格）</th>
+<th align="right">接觸時刻</th>
+<th align="right">攻擊方恢復時刻</th>
+<th align="right">Blockstun</th>
+<th>防守方恢復時刻</th>
+<th>攻擊方幀優勢</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>X〔1／5〕</td>
+<td align="right">第 8 格</td>
+<td align="right">7f</td>
+<td align="right">30f</td>
+<td align="right">26f</td>
+<td>7＋26＝33f</td>
+<td>33−30＝<strong>+3f</strong></td>
+</tr>
+<tr>
+<td>Y〔3〕／連段二段 X〔4〕</td>
+<td align="right">第 11 格</td>
+<td align="right">10f</td>
+<td align="right">40f</td>
+<td align="right">28f</td>
+<td>10＋28＝38f</td>
+<td>38−40＝<strong>−2f</strong></td>
+</tr>
+<tr>
+<td>6X〔2〕</td>
+<td align="right">第 15 格</td>
+<td align="right">14f</td>
+<td align="right">70f</td>
+<td align="right">46f</td>
+<td>14＋46＝60f</td>
+<td>60−70＝<strong>−10f</strong></td>
+</tr>
+</tbody></table></div>
+<p><strong>X：攻擊方先動 3f。</strong> 起招後 7f 被擋，防守方接著硬直 26f，要到 33f 才能動。攻擊方在 30f 已收完招，所以 30～33f 這段只有攻擊方可以開始下一招。從接觸算也一樣：攻擊方剩 <code>30−7＝23f</code>，防守方要等 26f，<code>26−23＝+3f</code>。</p>
+<p><strong>Y：防守方先動 2f。</strong> 10f 被擋，防守方到 <code>10＋28＝38f</code> 恢復；攻擊方要到 40f。38～40f 是防守方可以先動的時間，所以攻擊方是 <code>38−40＝−2f</code>。從接觸算：攻擊方剩 30f，防守方等 28f，<code>28−30＝−2f</code>。</p>
+<p><strong>6X：防守方先動 10f。</strong> 14f 被擋，防守方到 <code>14＋46＝60f</code> 恢復；攻擊方要到 70f。60～70f 是防守方可以先動、攻擊方還在收招的區間，所以是 <code>60−70＝−10f</code>。它的 Blockstun 雖然最長，攻擊方剩餘收招卻更長：<code>70−14＝56f</code>，因此 <code>46−56＝−10f</code>。</p>
+<h3 id="為什麼-2-可以搶先手10-才能用-x-確反">為什麼 −2 可以搶先手，−10 才能用 X 確反</h3>
+<p>「確反」是你已在對方恢復前打中，對方來不及改成防禦；「搶先手」只是你較早開始下一招，對方可能已經能防。下面沿用第一個有效時刻就碰到對手的假設，反擊 X 從起招到接觸經過 7f。</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 8" tabindex="0"><table>
+<thead>
+<tr>
+<th>剛防住的招式</th>
+<th>防守方何時開始反擊 X</th>
+<th>反擊 X 何時接觸</th>
+<th>原攻擊方何時恢復</th>
+<th>推導結果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Y</td>
+<td>38f</td>
+<td>38＋7＝45f</td>
+<td>40f</td>
+<td>45f 才打到，對方 40f 就能防，不能保證反擊成功。若對方也在 40f 出 X，會到 47f 才打到，因此你的 45f 較早，可截擊他的起手。</td>
+</tr>
+<tr>
+<td>6X</td>
+<td>60f</td>
+<td>60＋7＝67f</td>
+<td>70f</td>
+<td>67f 打到時，對方還有 3f 才恢復，所以近距、立即出 X 可確反。若改用 Y，60＋10＝70f 已碰到恢復邊界，不能套用這個確反結論。</td>
+</tr>
+</tbody></table></div>
+<p>反過來看 X 被防住的 <code>+3</code>：原攻擊方在 30f 再出 X，預計 37f 接觸；防守方在 33f 搶 X，預計 40f 接觸。原攻擊方先打中，因此防守方不該見到對方收招就一律搶 X。</p>
+<p>這些算式假設雙方一恢復就輸入，而且攻擊範圍足夠；按慢、站太遠或攻擊到較晚才碰到，都會改變接觸時刻。<strong>不能只看到負數，就認定任意招式都能確反。</strong></p>
+<h3 id="沒擋住時把-blockstun-換成-hitstun">沒擋住時：把 Blockstun 換成 Hitstun</h3>
+<p>算法相同，只換硬直來源；以下仍以單招直接收尾計算：</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 9" tabindex="0"><table>
+<thead>
+<tr>
+<th>招式</th>
+<th>防守方挨打後恢復</th>
+<th align="right">攻擊方恢復</th>
+<th>命中幀優勢</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>X〔1／5〕</td>
+<td>7＋29＝36f</td>
+<td align="right">30f</td>
+<td>36−30＝<strong>+6f</strong></td>
+</tr>
+<tr>
+<td>Y〔3〕／X〔4〕</td>
+<td>10＋32＝42f</td>
+<td align="right">40f</td>
+<td>42−40＝<strong>+2f</strong></td>
+</tr>
+<tr>
+<td>6X〔2〕</td>
+<td>14＋49＝63f</td>
+<td align="right">70f</td>
+<td>63−70＝<strong>−7f</strong></td>
+</tr>
+</tbody></table></div>
+<p>所以「打中」也不一定代表攻擊方先恢復：6X 打中後，對手雖然扣 15 HP、硬直 49f，仍比你早 7f 恢復。這表示對方先取得行動權；是否能反打，仍需另算下一招實際接觸時間與距離。</p>
+<h3 id="連段為什麼能接不要把每招的幀優勢直接相加">連段為什麼能接：不要把每招的幀優勢直接相加</h3>
+<p>連段是利用接招窗口，在上一招完整收尾前開始下一招。要判斷真連段，應比較：<strong>下一擊的接觸時刻，是否早於上一擊 Hitstun 的結束時刻</strong>。同幀到期可能先恢復再挨打，不能把相等當成保證；用 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md#frame-bar">Frame Bar</a> 確認兩次命中間沒有離開 Hitstun。</p>
+<p>以 <code>X〔1〕→X〔4〕→X〔5〕</code> 為例，下面是「預約已備妥、Enable 一開就接、每擊都在第一個有效時刻接觸」的幀表推導。三段都沿用第一招起手的 0f，第二、三段不重設這條總時間線：</p>
+<ol>
+<li><strong>首擊</strong>：ID 1 在 7f 命中，對手 Hitstun 預計到 <code>7＋29＝36f</code>。</li>
+<li><strong>第二擊</strong>：ID 1 的 Enable 在 15f，可於此時接 ID 4。ID 4 要再經過 10f 才接觸，所以是 <code>15＋10＝25f</code>；<code>25＜36</code>，對手還沒恢復就再次被打。硬直改從 25f 重新計時，到 <code>25＋32＝57f</code>。</li>
+<li><strong>第三擊</strong>：ID 4 的 Enable 在它起招後 20f，也就是總時間 <code>15＋20＝35f</code>。此時接 ID 5，再經過 7f 接觸，得到 <code>35＋7＝42f</code>；<code>42＜57</code>，第三擊也在硬直內。對手的新恢復時刻是 <code>42＋29＝71f</code>。</li>
+<li><strong>整串收尾</strong>：ID 5 從總時間 35f 起招，長度 30f，所以攻擊方到 <code>35＋30＝65f</code> 恢復。整串最後是 <code>71−65＝+6f</code>，不是把三招的優勢逐項相加。</li>
+</ol>
+<p>如果第三段改成 6X，理想接觸時刻是 <code>35＋14＝49f</code>，仍早於第二擊硬直結束的 57f；對手最後到 <code>49＋49＝98f</code> 恢復，攻擊方則到 <code>35＋70＝105f</code>，整串命中後為 <code>98−105＝−7f</code>。這解釋了它可以是真連段、總傷害也較高，但最後收招仍較吃虧。</p>
+<p>以上是幀表的理想時序，不是每次實際按鍵都會得到相同的接觸幀。既有近距驗證已確認兩條三段路線可維持 Hitstun；實戰接慢、揮空或站位改變時，仍須以當次接觸與硬直判斷。越頂沒有第一擊 Hitstun，因此不能套用這種「上一擊把對手鎖住」的推導。</p>
+<h2 id="對打時怎麼破對方連招">對打時怎麼破對方連招</h2>
+<p><strong>先擋第一下，再看收尾招式。</strong> 玩家防禦是命中當下持續按住相對後方 4；角色須在地面且具備防禦資格。防禦硬直中仍要繼續按對方向，放開或換邊後沒換鍵，下一下就可能扣血。正在出招、離地或 Hitstun 中，不能靠按後退立刻取消成防禦；詳細欄位見 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md#guard%E5%BE%8C%E9%80%80%E9%98%B2%E7%A6%A6">Guard：後退防禦</a>。</p>
+<p>下表沿用前面的近距計算條件，數字從<strong>攻擊方</strong>視角表示。實戰先辨認對方最後一招，再決定怎麼應對；尚在連段中時，不把單招收尾的優勢套在中途。</p>
+<div class="table-scroll" role="region" aria-label="攻略資料表 10" tabindex="0"><table>
+<thead>
+<tr>
+<th>你防住的收尾</th>
+<th align="right">攻擊方幀優勢</th>
+<th>防守方怎麼做</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>X〔1〕單發，或三段末尾 X〔5〕</td>
+<td align="right">+3</td>
+<td>不要習慣性搶 X。對方比你早 3f 恢復，若雙方一恢復都出 X，對方會先打中。優先繼續防禦，或在能行動且有空間時拉開距離。</td>
+</tr>
+<tr>
+<td>Y〔3〕，或對方停在第二段 X〔4〕並收招</td>
+<td align="right">−2</td>
+<td>恢復後可用 X 爭取先手；雙方第一時間都出 X 時，防守方能截擊。但 2f 不夠讓 8f 的 X 在對方恢復前命中，<strong>不是保證反擊</strong>，對方可以防禦。ID 4 若仍在接招窗口，還可能接第三段，不要提早當成收尾。</td>
+</tr>
+<tr>
+<td>6X〔2〕，包含三段踢擊與越頂接踢的收尾</td>
+<td align="right">−10</td>
+<td>近距防住後，一恢復就用 X 反擊；8f 的 X 能趕在對方收招前命中，成立確反，再接 <code>X → X → X</code>。若距離太遠、按慢或接觸延後，就不保證成功；此處不要改用較慢的 6X 搶反擊。</td>
+</tr>
+<tr>
+<td>越頂〔6〕尚未接踢</td>
+<td align="right">不適用</td>
+<td>越頂不會把你鎖進硬直。先隨換邊改按新的後方向，防落地踢後再反擊；也可嘗試在起跳前或落地破綻用 X 截住，但須真的碰到對手，空中位置與距離不保證命中。</td>
+</tr>
+</tbody></table></div>
+<p>已經吃到第一下時，若後續是真連段，Hitstun 中按 X／Y／越頂都無法插招。可中斷的機會在<strong>首擊之前、對手接慢出現空隙、揮空，或整串收尾之後</strong>。不要看到 ID 4 像 Y，就認為一定能搶：它還能分支接 ID 5／2。防住第一下後持續防禦，等看清最後一招，再決定要守、搶先手或確反；退到擂台邊緣時也要留意出界。</p>
+<h2 id="練習與觀察">練習與觀察</h2>
+<ol>
+<li>在 Development／PIE 的 <code>stage1</code> 等 FIGHT，按右 Ctrl＋F12 開 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md#%E9%96%8B%E9%97%9C%E6%96%B9%E5%BC%8F">Combat Debug</a>。先記下原 AI／防禦設定，再於 Console 輸入 <code>tnda.Debug.CPUAI off</code>、<code>tnda.Debug.CPUDefense off</code>，靠近練四條路線，核對招式 ID 與 HP 差值。</li>
+<li>改成 <code>tnda.Debug.CPUDefense on</code> 練被擋後的收尾；在 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md#frame-bar">Frame Bar</a> 比較雙方何時恢復，不能只看動畫是否還在播放。</li>
+<li>要看受控示範，可分別輸入 <code>tnda.Debug.FrameScenario A</code>（防住 X 後搶招的風險）、<code>B</code>（防住 Y 後用 X 截擊）、<code>C</code>（防住 6X 後確反）、<code>D</code>（1→4→5）、<code>E</code>（1→4→2）、<code>G1</code>／<code>G2</code>（越頂未越過／已越過的接招差異）。這些指令會安排站位、重設 HP 並暫改 AI 等設定；D／E 要看實際接觸與 <code>true_combo</code>，G2 成功接招不代表必然命中。</li>
+<li>結束先輸入 <code>tnda.Debug.FrameScenario off</code>，再還原原先設定；一般預設為 <code>tnda.Debug.CPUDefense auto</code>、<code>tnda.Debug.CPUAI on</code>。開關與其他指令見 <a href="%E9%96%8B%E7%99%BC%E9%99%A4%E9%8C%AF%E6%8C%87%E4%BB%A4%E8%88%87%E7%86%B1%E9%8D%B5%E6%89%8B%E5%86%8A.html">開發除錯指令與熱鍵手冊</a>。</li>
+</ol>
+
+<footer>week-17 攻略 · <a href="遊戲攻略_week-17.md">Markdown 原稿</a> · <a href="#tndafighter-遊戲攻略--week-17">回到頁首</a></footer>
+</main>
+</div>
+<script>
+const sidebar = document.getElementById('sidebar');
+const menuButton = document.querySelector('.menu-button');
+const mobile = window.matchMedia('(max-width: 960px)');
+const links = [...sidebar.querySelectorAll('nav a')];
+const headings = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+function setMenu(open) {
+  sidebar.classList.toggle('open', open);
+  menuButton.setAttribute('aria-expanded', String(open));
+  sidebar.inert = mobile.matches && !open;
+}
+menuButton.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
+sidebar.addEventListener('click', event => {
+  if (mobile.matches && event.target.closest('a')) { setMenu(false); menuButton.focus({ preventScroll: true }); }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && sidebar.classList.contains('open')) { setMenu(false); menuButton.focus(); }
+});
+mobile.addEventListener('change', () => setMenu(false));
+function markSection() {
+  let current = headings[0];
+  for (const heading of headings) { if (heading.getBoundingClientRect().top <= 110) current = heading; }
+  links.forEach(link => {
+    const active = decodeURIComponent(link.hash.slice(1)) === current.id;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll', markSection, { passive: true });
+setMenu(false);
+markSection();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "UBT: Generate Clang Database (compile_commands.json)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\GenerateClangDatabase.ps1"
+            ],
+            "problemMatcher": [],
+            "group": "build"
+        }
+    ]
+}

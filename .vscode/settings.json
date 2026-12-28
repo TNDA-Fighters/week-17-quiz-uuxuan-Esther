@@ -1,0 +1,16 @@
+{
+    "[powershell]": {
+        "files.encoding": "utf8bom"
+    },
+    "clangd.path": "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/x64/bin/clangd.exe",
+    "clangd.arguments": [
+        "--background-index",
+        "--clang-tidy=false",
+        "--completion-style=detailed",
+        "--header-insertion=never",
+        "--pch-storage=memory",
+        "-j=8",
+        "--query-driver=C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/Llvm/x64/bin/clang-cl.exe"
+    ],
+    "clangd.onConfigChanged": "restart"
+}

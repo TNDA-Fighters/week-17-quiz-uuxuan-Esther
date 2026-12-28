@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TndaFighter 開發除錯指令與熱鍵手冊</title>
+<style>
+:root { font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; color: #203044; background: #f3f5f8; line-height: 1.8; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1280px; margin: 32px auto; padding: 40px 48px 64px; background: #fff; border: 1px solid #dce3ec; border-radius: 12px; }
+h1, h2, h3 { color: #123457; line-height: 1.4; scroll-margin-top: 24px; }
+h1 { font-size: 2rem; margin: 0 0 24px; }
+h2 { font-size: 1.5rem; border-bottom: 2px solid #dce6f0; margin-top: 48px; padding-bottom: 12px; }
+h3 { font-size: 1.15rem; margin-top: 32px; }
+p, ul, ol { margin: 16px 0; }
+li { margin: 5px 0; }
+a { color: #0865a9; text-underline-offset: 3px; overflow-wrap: anywhere; }
+a:hover { color: #004575; }
+a:focus-visible, .table-scroll:focus-visible { outline: 3px solid #338bc7; outline-offset: 3px; }
+code { font-family: Consolas, "Cascadia Code", monospace; font-size: .9em; background: #edf2f7; border-radius: 4px; padding: 2px 5px; overflow-wrap: anywhere; }
+pre { background: #15283d; color: #e8f0f8; padding: 18px 20px; border-radius: 8px; overflow-x: auto; line-height: 1.65; }
+pre code { background: none; padding: 0; color: inherit; white-space: pre; overflow-wrap: normal; }
+.table-scroll { overflow-x: auto; margin: 20px 0; border: 1px solid #dce3ec; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid #dce3ec; min-width: 120px; }
+th { background: #eaf1f8; color: #123457; font-weight: 650; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:nth-child(even) { background: #f8fafc; }
+td code { font-size: .88em; }
+blockquote { border-left: 4px solid #78a4c9; margin: 20px 0; padding: 2px 20px; background: #f4f8fc; }
+hr { border: 0; border-top: 1px solid #dce3ec; margin: 32px 0; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid #dce3ec; color: #596b80; font-size: .9rem; }
+@media (max-width: 720px) { main { margin: 0; padding: 24px 18px 40px; border: 0; border-radius: 0; } h1 { font-size: 1.6rem; } h2 { font-size: 1.3rem; } th, td { padding: 10px; } }
+@media print { :root { background: #fff; color: #000; } main { max-width: none; margin: 0; padding: 0; border: 0; } h2, h3 { break-after: avoid; } pre { white-space: pre-wrap; background: #f3f5f8; color: #000; } pre code { white-space: pre-wrap; } .table-scroll { overflow: visible; } th, td { min-width: 0; } a { color: #000; } }
+
+html { scroll-behavior: smooth; }
+[hidden] { display: none !important; }
+.skip-link { position: fixed; top: -100px; left: 16px; z-index: 100; background: white; padding: 8px; }
+.skip-link:focus { top: 8px; }
+.app-bar { position: fixed; inset: 0 0 auto; height: 72px; z-index: 30; display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: #123457; color: #fff; box-shadow: 0 2px 10px #102b4526; }
+.brand { width: 240px; flex-shrink: 0; font-size: 1.05rem; line-height: 1.4; }
+.brand small { display: block; font-size: .75rem; color: #c3d6e8; }
+.search-box { position: relative; width: min(660px, 100%); }
+.search-box input { width: 100%; padding: 11px 16px; border: 1px solid #a8c4db; border-radius: 7px; font: inherit; line-height: 1.4; }
+.search-results { position: absolute; top: 52px; width: 100%; max-height: min(70vh, 600px); overflow-y: auto; background: white; color: #203044; border: 1px solid #ccd9e5; border-radius: 8px; box-shadow: 0 12px 35px #12283f33; }
+.search-status { padding: 10px 14px; margin: 0; font-size: .85rem; color: #596b80; border-bottom: 1px solid #e3eaf1; }
+.search-results a { display: block; padding: 10px 14px; text-decoration: none; border-bottom: 1px solid #eef2f6; }
+.search-results a:hover, .search-results a:focus { background: #edf5fc; }
+.search-results strong { display: block; font-size: .95rem; }
+.search-results small { display: block; color: #596b80; line-height: 1.5; }
+.search-help { margin-left: auto; color: #d9e6f1; font-size: .8rem; white-space: nowrap; }
+.sidebar { position: fixed; top: 72px; bottom: 0; left: 0; width: 288px; overflow-y: auto; padding: 24px 18px; background: #f8fafc; border-right: 1px solid #dce3ec; z-index: 20; }
+.nav-title { font-size: .75rem; letter-spacing: .1em; color: #63778e; margin: 0 10px 12px; }
+.nav-group { margin: 3px 0; }
+.nav-row { display: flex; align-items: center; }
+.nav-row a { flex: 1; text-decoration: none; color: #344c65; padding: 9px 10px; line-height: 1.5; font-size: .9rem; border-radius: 6px; }
+.nav-row a:hover, .subnav a:hover { background: #eaf1f8; }
+.nav-row a[aria-current] { color: #075c99; background: #deecf8; font-weight: 700; }
+button { font: inherit; cursor: pointer; }
+.expand { border: 0; background: transparent; color: #596b80; width: 30px; height: 34px; border-radius: 5px; }
+.expand[aria-expanded="true"] { transform: rotate(90deg); }
+.subnav { margin: 3px 0 10px; padding: 0 0 0 16px; list-style: none; border-left: 2px solid #dce6f0; }
+.subnav li { margin: 1px 0; }
+.subnav a { display: block; padding: 6px 10px; text-decoration: none; color: #526b83; font-size: .82rem; line-height: 1.5; border-radius: 5px; }
+.sidebar-bottom { margin-top: 20px; padding: 12px 10px; border-top: 1px solid #dce3ec; font-size: .8rem; }
+main { margin: 96px 24px 32px 312px; max-width: 1180px; padding: 32px 36px 56px; }
+h1 { font-size: 1.75rem; }
+h1, h2, h3, tr[id] { scroll-margin-top: 96px; }
+h2 { margin-top: 40px; }
+.quick-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 24px; }
+.quick-links a { padding: 6px 12px; border: 1px solid #c8d9e8; background: #f3f8fc; border-radius: 20px; text-decoration: none; font-size: .85rem; }
+.table-scroll { max-width: 100%; }
+td:first-child code { white-space: nowrap; overflow-wrap: normal; }
+:target { animation: destination 2s ease-out; }
+@keyframes destination { from { background-color: #fff0bd; } to { background-color: transparent; } }
+.menu-button, .close-menu { display: none; border: 1px solid #8aa9c5; border-radius: 5px; padding: 6px 10px; background: transparent; color: inherit; }
+.overlay { display: none; }
+@media (min-width: 1540px) { main { margin-left: max(312px, calc((100vw - 1180px + 288px) / 2)); } }
+@media (max-width: 1000px) { .app-bar { gap: 12px; padding: 12px 16px; } .brand { width: auto; font-size: .9rem; } .search-help { display: none; } .sidebar { width: 248px; padding: 20px 12px; } main { margin-left: 268px; padding: 28px 24px; } }
+@media (max-width: 760px) { .app-bar { height: 116px; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; } .brand { flex: 1; } .brand small { display: none; } .menu-button, .close-menu { display: block; } .search-box { width: 100%; order: 3; } .search-box input { padding: 8px 12px; font-size: .95rem; } .search-results { top: 44px; max-height: 65vh; } .sidebar { top: 116px; width: min(320px, 86vw); transform: translateX(-100%); transition: transform .15s; } .sidebar.open { transform: translateX(0); } .close-menu { margin: 0 0 16px auto; color: #203044; } .overlay.visible { display: block; position: fixed; inset: 116px 0 0; background: #102b4566; z-index: 15; } main { margin: 132px 0 0; padding: 24px 18px 40px; } h1, h2, h3, tr[id] { scroll-margin-top: 132px; } h1 { font-size: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } :target { animation: none; } .sidebar { transition: none; } }
+@media print { .app-bar, .sidebar, .quick-links, .overlay, .skip-link { display: none !important; } main { margin: 0; padding: 0; max-width: none; } td:first-child code { white-space: normal; } }
+
+</style>
+</head>
+<body>
+<a class="skip-link" href="#manual-content">跳到手冊內容</a>
+<header class="app-bar">
+<button class="menu-button" id="menu-toggle" aria-controls="chapter-nav" aria-expanded="false">章節</button>
+<div class="brand">TndaFighter 開發手冊<small>除錯指令與熱鍵</small></div>
+<div class="search-box" role="search"><input id="manual-search" type="search" aria-label="搜尋指令、熱鍵或情境" aria-controls="search-results" aria-expanded="false" placeholder="搜尋指令、熱鍵或情境…" autocomplete="off"><div id="search-results" class="search-results" hidden><p class="search-status" id="search-status" role="status"></p><div id="search-items"></div></div></div>
+<span class="search-help">Ctrl / ⌘ K 搜尋</span>
+</header>
+<div class="overlay" id="nav-overlay"></div>
+<nav class="sidebar" id="chapter-nav" aria-label="手冊章節"><button class="close-menu" id="menu-close">關閉導覽</button><p class="nav-title">章節導覽</p><div id="chapter-links"></div><div class="sidebar-bottom"><a href="#manual-content">↑ 回到頁首</a> · <a href="開發除錯指令與熱鍵手冊.md">Markdown 原稿</a></div></nav>
+<main id="manual-content" tabindex="-1">
+<h1 id="tndafighter-開發除錯指令與熱鍵手冊">TndaFighter 開發除錯指令與熱鍵手冊</h1>
+<div class="quick-links" aria-label="常用入口"><a href="#熱鍵總表">熱鍵速查</a><a href="#指令總表">18 個指令</a><a href="#在遊戲中查看-fatal-messagebox">Fatal MessageBox</a><a href="#常用操作流程">操作情境</a><a href="#還原與疑難排解">還原與排錯</a></div>
+<p>本頁集中整理專案目前註冊的全部 <code>tnda.*</code> Console 入口，以及遊戲操控、除錯與介面熱鍵。查核日期：2026-10-13；原始碼基準 <code>777ac47</code>（本頁查證期間的 C++／輸入設定與 <code>9208b94</code> 相同），UE 5.8.3。</p>
+<p>本次查核涵蓋 <code>Source/</code>、<code>Plugins/</code>、<code>Config/</code> 的註冊定義與使用處、Editor 的實際 Console 登錄，以及 <code>BP_FightingPlayerController</code>／<code>BP_FightingPlayerCharacter</code> 和 <code>IMC_Combat</code> 的唯讀回讀。共 <strong>18 個現行入口：13 個 Console Command、5 個 CVar</strong>。本輪沒有逐一執行情境、故障、清理或 Reimport；下列預期行為來自原始碼與資產查核，不能當成全部功能已實測的紀錄。</p>
+<h2 id="開始操作與作用範圍">開始操作與作用範圍</h2>
+<h3 id="操作入口">操作入口</h3>
+<ol>
+<li>建置與 Editor 啟動依 <a href="../.agents/references/ue-build-and-editor.md">UE 建置、Editor 啟動與驗證</a>；若 Editor 已健康連線就沿用，不額外啟動另一個。</li>
+<li>一般遊戲操作由 <code>/Game/Fighting/entry</code> 開始 PIE，按〈開始對戰〉，等待 stage1 的 ROUND／READY 結束、進入正式 <code>Fight</code>。GameFlow 故障測試也必須走這條正式請求；直接在 stage1 開 PIE，不一定具備同樣的載入請求狀態。</li>
+<li>在遊戲視窗用 <code>~</code> 所在按鍵（引擎鍵名 <code>Tilde</code>）開 Console，或在 Editor <strong>Output Log 下方命令欄</strong>輸入。依 <a href="../Config/DefaultInput.ini">DefaultInput.ini</a>，本專案的 Console Key 為 <code>Tilde</code>。</li>
+<li>需要遊戲 World 的指令，要在 PIE／遊戲的上下文送出。Editor 關卡、資產預覽或沒有 Player 0 的 World 不能替代正式對局；看到 <code>requires an active ... World</code> 時先檢查此項。</li>
+<li>觀察 Output Log 的 <code>LogTndaFighter</code>／對應指令前綴，而不只看畫面。指令註冊存在，不代表目前有權執行或參數已被接受。</li>
+</ol>
+<p>本專案的時間單位不同：戰鬥倒數、硬直與 Buffer 使用<strong>遊戲時間</strong>；逐格固定 <strong>1/60 遊戲秒</strong>；GameFlow 延遲由 <strong>CoreTicker</strong>交付，不是回合倒數。不要把 <code>slomo</code>、固定幀率或載入延遲互相當成替代工具。</p>
+<h3 id="console-command-與-cvar-的差別">Console Command 與 CVar 的差別</h3>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>類型</th>
+<th>查詢與使用</th>
+<th>狀態範圍</th>
+</tr></thead><tbody><tr><td>Console Command</td>
+<td>執行動作，例如 <code>tnda.Debug.CPUAI off</code>。多數命令需要完整參數；裸命令通常只印 Usage，<strong>不是查詢目前開關</strong>。</td>
+<td>多數操作當前 World／Player 0／CPU instance；沒有有效目標時不保存待套用請求。</td>
+</tr>
+<tr><td>CVar</td>
+<td>只輸入名稱可查目前值與 <code>LastSetBy</code>；在後方加值才設定，例如 <code>tnda.GameFlow.LoadDelay 3</code>。</td>
+<td>本 Editor／遊戲程序共用，通常跨 World／PIE 保留；重開 PIE 不等於還原 CVar。</td>
+</tr></tbody></table></div>
+<p>列出當前 Editor 註冊的專案命令：</p>
+<pre><code class="language-text">DumpConsoleCommands tnda.
+</code></pre>
+<p>本次實際列出 13 個 Command；此工具不列出這裡的五個 CVar。CVar 請分別查詢：</p>
+<pre><code class="language-text">tnda.Debug.ContinuousHitStats
+tnda.Debug.ContinuousHitUpdateBudget
+tnda.GameFlow.LoadDelay
+tnda.GameFlow.AssetDelay
+tnda.GameFlow.FailAsset
+</code></pre>
+<p>下文的「預設值」是原生／資產初值，不代表你目前已改過的值。測試前記下原值，結束後還原原值；不要把範例的 <code>0</code>／<code>off</code> 當成所有人的固定還原值。</p>
+<h3 id="可用組態">可用組態</h3>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>標記</th>
+<th>原始碼條件與意義</th>
+</tr></thead><tbody><tr><td>非 Shipping</td>
+<td><code>!UE_BUILD_SHIPPING</code>；含一般 Editor／Development，原始碼也未排除 Test。是否有遊戲 Console 仍受該程序設定影響。</td>
+</tr>
+<tr><td>非 Shipping 且非 Test</td>
+<td><code>!UE_BUILD_SHIPPING &amp;&amp; !UE_BUILD_TEST</code>；<code>ShowRoundDebug</code> 額外排除 Test，不能因其他 Debug 指令存在就假設它也存在。</td>
+</tr>
+<tr><td>Editor</td>
+<td><code>WITH_EDITOR</code>；<code>CleanFlopAI</code> 不屬於封裝遊戲命令。</td>
+</tr>
+<tr><td>Editor 測試</td>
+<td><code>WITH_EDITOR &amp;&amp; WITH_DEV_AUTOMATION_TESTS</code>；兩個 <code>tnda.Test.*</code> 只存在符合條件的 Editor 測試組態。</td>
+</tr>
+<tr><td>原始碼未限制組態</td>
+<td>三個 <code>tnda.GameFlow.*</code> CVar 的註冊沒有上述 guard，源碼含 Shipping；這不保證 Shipping 提供可輸入的 Console。</td>
+</tr></tbody></table></div>
+<h2 id="熱鍵總表">熱鍵總表</h2>
+<h3 id="戰鬥除錯熱鍵">戰鬥除錯熱鍵</h3>
+<p>下表由 <a href="../Source/TndaFighter/Fighting/FightingPlayerController.cpp">FightingPlayerController.cpp</a> 的 <code>SetupInputComponent</code> 直接綁定，<strong>不屬於 <code>IMC_Combat</code></strong>。僅非 Shipping、有效本機 Fighting Controller 且遊戲輸入有焦點時有效；綁定允許暫停中執行。UIOnly 模態正在接收鍵盤時，應以該 UI 的操作規則為準。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>按鍵</th>
+<th>功能</th>
+<th>條件、觀察與限制</th>
+</tr></thead><tbody><tr><td><code>Space</code></td>
+<td>World 除錯暫停／恢復</td>
+<td>不開暫停選單；與 <code>Esc</code> 的玩家暫停介面不同。恢復時逐格計數歸零。</td>
+</tr>
+<tr><td><strong>小鍵盤</strong> <code>+</code>（<code>Add</code>）</td>
+<td>時間倍率提高一檔</td>
+<td>檔位為 ×0.125、×0.25、×0.5、×1、×2、×4，上限 ×4。不是主鍵盤的 <code>+</code>／<code>=</code>。</td>
+</tr>
+<tr><td><strong>小鍵盤</strong> <code>-</code>（<code>Subtract</code>）</td>
+<td>時間倍率降低一檔</td>
+<td>下限 ×0.125；不是主鍵盤的 <code>-</code>。目前倍率不在檔位上時，以對數距離找最近檔位，再移一檔。</td>
+</tr>
+<tr><td><strong>小鍵盤</strong> <code>.</code>（<code>Decimal</code>）</td>
+<td>單步前進一個設計幀</td>
+<td>執行中第一次按只暫停；已暫停再按才前進 1/60 遊戲秒並重新暫停。不受倍率或實際 FPS 影響；按住不連發，前一格未完成時忽略再按。</td>
+</tr>
+<tr><td><strong>右</strong> <code>Ctrl</code> + <code>F12</code></td>
+<td>切換 Combat Debug</td>
+<td>必須按住右 Ctrl、<strong>沒有按住左 Ctrl</strong>；左右 Ctrl 同按也不接受。等同切換 <code>ShowCombatDebug</code>，同步雙方 Combat Trace。</td>
+</tr>
+<tr><td><strong>右</strong> <code>Ctrl</code> + <code>F11</code></td>
+<td>切換 Camera Debug</td>
+<td>左右 Ctrl 限制同上；等同切換 <code>ShowCameraDebug</code>。只管攝影機與輸入方向幾何。</td>
+</tr></tbody></table></div>
+<p>動作會在畫面顯示約兩秒的訊息，並記 <code>Debug hotkey ...</code>。開啟 Combat Debug 後，時間方塊顯示 <code>Time x&lt;倍率&gt; | PAUSED | Step &lt;N&gt;</code>。N 是這次暫停期間成功前進的格數，不是攻擊動畫總幀數。</p>
+<p>Visual Studio 附加 Windows 程序時，系統可能將 <code>F12</code> 攔截為中斷鍵；改用 Console 指令。<code>DefaultInput.ini</code> 另開啟引擎 <code>F11</code>／<code>Alt+Enter</code> 全螢幕切換；若視窗層攔截了 F11，也可改用 <code>tnda.Debug.ShowCameraDebug on|off</code>。這些引擎視窗設定不是另外一套專案 Debug 指令。</p>
+<p>完整時間機制與既有驗證見 <a href="../Source/TndaFighter/Fighting/Docs/Player.md#%E9%99%A4%E9%8C%AF%E7%86%B1%E9%8D%B5">Player／除錯熱鍵</a>、<a href="../.scratch/debug-time-hotkeys/verification-brief.md">除錯熱鍵操作指南</a>。</p>
+<h3 id="玩家操控與介面按鍵">玩家操控與介面按鍵</h3>
+<p>已回讀 Controller 的 <code>DefaultMappingContexts</code> 指向 <code>/Game/Fighting/Input/IMC_Combat</code>，以及 Player 的 <code>IA_Move</code>／<code>IA_Attack1</code>／<code>IA_Attack2</code>。下列戰鬥映射來自該資產的 <strong><code>DefaultKeyMappings.Mappings</code></strong>；UE 5.8 已棄用舊 <code>Mappings</code> 屬性，單看舊屬性會漏掉多數鍵。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>場景</th>
+<th>按鍵／輸入</th>
+<th>功能與限制</th>
+</tr></thead><tbody><tr><td>戰鬥移動</td>
+<td><code>W/A/S/D</code> 或方向鍵</td>
+<td>同一個 <code>IA_Move</code>；W／上、S／下、A／左、D／右經 Swizzle／Negate 對應二維方向。正式行動仍受 Fight、戰鬥狀態等資格限制。</td>
+</tr>
+<tr><td>戰鬥移動</td>
+<td>搖桿左類比、十字方向鍵</td>
+<td><code>Gamepad_Left2D</code>／四個 DPad 鍵同樣送 <code>IA_Move</code>。左類比有 DeadZone／Scalar modifier。</td>
+</tr>
+<tr><td>攻擊語意 X</td>
+<td><code>U</code>／手把左側面鍵</td>
+<td><code>IA_Attack1</code> → 語意 <code>X</code>；引擎鍵名 <code>Gamepad_FaceButton_Left</code>。不是鍵盤 X。</td>
+</tr>
+<tr><td>攻擊語意 Y</td>
+<td><code>I</code>／手把上側面鍵</td>
+<td><code>IA_Attack2</code> → 語意 <code>Y</code>；引擎鍵名 <code>Gamepad_FaceButton_Top</code>。不是鍵盤 Y。</td>
+</tr>
+<tr><td>戰鬥後退防禦</td>
+<td>持續輸入相對後方 <code>4</code></td>
+<td>換邊後必須改按新的後退方向；不是獨立格擋鍵。持續後退本身不播防禦動畫，資格與當次命中決定是否格擋。</td>
+</tr>
+<tr><td>entry 主選單</td>
+<td>上／下／左／右／<code>Tab</code></td>
+<td>在〈開始對戰〉與〈退出〉間切換；<code>Enter</code> 執行選取，滑鼠 hover／點擊也可操作。此 Widget <strong>沒有</strong>將 Space 寫成選單確認鍵。</td>
+</tr>
+<tr><td>對戰一般狀態</td>
+<td><code>Esc</code></td>
+<td>開啟 BattleHUD 暫停層，World 暫停；需要有效對局與相機，載入／模態等狀態可能拒絕。</td>
+</tr>
+<tr><td>暫停選單</td>
+<td>上／下／左／右／<code>Tab</code></td>
+<td>切換〈回主選單〉／〈離開〉；<code>Enter</code>／<code>Space</code> 確認。〈離開〉是恢復對戰；<code>Esc</code> 也可恢復。</td>
+</tr>
+<tr><td>整場結算</td>
+<td>上／下／左／右／<code>Tab</code></td>
+<td>切換〈再來一局〉／〈回主選單〉，<code>Enter</code>／<code>Space</code> 確認，滑鼠可操作。</td>
+</tr>
+<tr><td>可取消的載入介面</td>
+<td><code>Esc</code>／〈取消〉</td>
+<td>送出既有取消請求；非互動遮罩或已不允許取消時不會取消。致命框顯示後也不會藉 Esc 返回。</td>
+</tr>
+<tr><td>一般／致命訊息框</td>
+<td><code>Enter</code>／<code>Space</code>／滑鼠確認</td>
+<td>焦點在確認按鈕，由正常 Button 事件確認。一般框執行其確認行為；致命框確認後走退出，PIE 分支保留 Editor。</td>
+</tr>
+<tr><td>一般／致命訊息框</td>
+<td><code>Esc</code>、<code>Tab</code>、方向鍵、遮罩外點</td>
+<td>保持模態，並把鍵盤焦點交回確認；不取消、不操作背後 UI。致命長內容用滑鼠滾輪／捲軸查看。</td>
+</tr></tbody></table></div>
+<p>戰鬥攻擊採 <code>Started</code>，每次按下嘗試一次，長按不連發。<code>6X</code> 表示相對前方 <code>6</code> 加攻擊語意 X（通常是方向加 U），不是按數字 6、也不是按鍵盤 X。方向按下的時序、預約與接招窗口依正式 Command 資料處理，見 <a href="../Source/TndaFighter/Fighting/Docs/Player.md">Player</a> 與 <a href="../Source/TndaFighter/Fighting/Docs/Character.md">Character</a>。</p>
+<h2 id="指令總表">指令總表</h2>
+<p>完整語法與還原細節見後續章節。表中的開關初值以原生為準，Blueprint／目前 instance 若有覆寫則以實際值為準。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>入口</th>
+<th>類型／可用組態</th>
+<th>語法、初值或主要作用</th>
+</tr></thead><tbody><tr><td><code>tnda.Debug.ShowCombatDebug</code></td>
+<td>Command／非 Shipping</td>
+<td><code>on|1|off|0</code>；原生初值 off，切換戰鬥面板、Frame Bar、判定軌跡。</td>
+</tr>
+<tr><td><code>tnda.Debug.ShowCameraDebug</code></td>
+<td>Command／非 Shipping</td>
+<td><code>on|1|off|0</code>；原生初值 off，攝影機／操控方向幾何。</td>
+</tr>
+<tr><td><code>tnda.Debug.ShowRoundDebug</code></td>
+<td>Command／非 Shipping 且非 Test</td>
+<td><code>on|1|off|0</code>；初值 off，教學回合摘要。</td>
+</tr>
+<tr><td><code>tnda.Debug.PrintFighters</code></td>
+<td>Command／非 Shipping</td>
+<td>無必需參數；一次性輸出雙方正式摘要。</td>
+</tr>
+<tr><td><code>tnda.Debug.CPUAI</code></td>
+<td>Command／非 Shipping</td>
+<td><code>on|1|off|0</code>；原生啟用意圖 on，實際執行另受控制權仲裁。</td>
+</tr>
+<tr><td><code>tnda.Debug.CPUDefense</code></td>
+<td>Command／非 Shipping</td>
+<td><code>on|1|off|0|auto</code>；初值 auto，設定防禦意圖覆寫。</td>
+</tr>
+<tr><td><code>tnda.Debug.FighterOverlap</code></td>
+<td>Command／非 Shipping</td>
+<td><code>on|1|off|0</code>；初值 off，暫時允許配對角色的 Pawn 膠囊重疊。</td>
+</tr>
+<tr><td><code>tnda.Debug.FrameScenario</code></td>
+<td>Command／非 Shipping</td>
+<td><code>A|B|C|D|E|F|G1|G2|off</code>；自動安排站位與送招。</td>
+</tr>
+<tr><td><code>tnda.Debug.RoundScenario</code></td>
+<td>Command／非 Shipping</td>
+<td><code>player_ko|cpu_ko|double_ko|timeover_draw|player_timeover_win|cpu_timeover_win|ko_at_timeout|reset</code>。</td>
+</tr>
+<tr><td><code>tnda.Debug.PlayFeedback</code></td>
+<td>Command／非 Shipping</td>
+<td><code>hit|block|trail [1|2|3]</code>、<code>landing</code>、<code>stop</code>；攻擊索引預設 1。</td>
+</tr>
+<tr><td><code>tnda.Debug.ContinuousHitStats</code></td>
+<td>CVar／非 Shipping</td>
+<td>整數，初值 <code>0</code>；非零記錄姿勢建置與連續命中耗時／查詢統計。</td>
+</tr>
+<tr><td><code>tnda.Debug.ContinuousHitUpdateBudget</code></td>
+<td>CVar／非 Shipping</td>
+<td>整數，初值 <code>256</code>；使用時夾到 <code>1～256</code>，控制單一攻擊者一次更新的分段上限。</td>
+</tr>
+<tr><td><code>tnda.GameFlow.LoadDelay</code></td>
+<td>CVar／原始碼未限制組態</td>
+<td>浮點秒數，初值 <code>0</code>；延遲正常路徑的資料表完成交付。</td>
+</tr>
+<tr><td><code>tnda.GameFlow.AssetDelay</code></td>
+<td>CVar／原始碼未限制組態</td>
+<td>浮點秒數，初值 <code>0</code>；按資產索引延後完成交付，方便觀察進度。</td>
+</tr>
+<tr><td><code>tnda.GameFlow.FailAsset</code></td>
+<td>CVar／原始碼未限制組態</td>
+<td>整數，初值 <code>0</code>；<code>1～9</code> 為受控故障／回饋缺失模式。</td>
+</tr>
+<tr><td><code>tnda.Editor.CleanFlopAI</code></td>
+<td>Command／Editor</td>
+<td><code>[preview|apply]</code>；不帶參數等同 preview，apply 才移除並儲存 metadata。</td>
+</tr>
+<tr><td><code>tnda.Test.ReimportCommand</code></td>
+<td>Command／Editor 測試</td>
+<td>不帶參數；從已登記 CSV 重匯入正式 <code>DT_Command</code>，不儲存 package。</td>
+</tr>
+<tr><td><code>tnda.Test.RoundDebugWorld</code></td>
+<td>Command／Editor 測試</td>
+<td><code>on|preview|off</code>；活動 PIE 中建立／移除空白測試 World。</td>
+</tr></tbody></table></div>
+<p><strong>已移除的舊入口：</strong> <code>tnda.Debug.CpuAlwaysDef</code> 不再註冊，也沒有別名；改用 <code>tnda.Debug.CPUDefense on|off|auto</code>。</p>
+<h2 id="戰鬥顯示與-cpu-控制">戰鬥顯示與 CPU 控制</h2>
+<h3 id="顯示與摘要">顯示與摘要</h3>
+<pre><code class="language-text">tnda.Debug.ShowCombatDebug on
+tnda.Debug.ShowCameraDebug on
+tnda.Debug.ShowRoundDebug on
+tnda.Debug.PrintFighters
+</code></pre>
+<p>前三個開關只接受一個 <code>on</code>／<code>1</code>／<code>off</code>／<code>0</code> 參數，英文字不分大小寫；不帶參數或多帶參數會拒絕。<code>PrintFighters</code> 的實作不使用 Args，正常使用不帶參數即可。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>工具</th>
+<th>顯示內容</th>
+<th>前提與限制</th>
+</tr></thead><tbody><tr><td>Combat Debug</td>
+<td>1P／CPU 狀態、攻擊階段、Buffer、幀優勢、Frame Bar、Hurtbox／Hitbox 及連續命中線段</td>
+<td>有效 Game World 的 Player 0 必須是 FightingPlayerCharacter；同步配對對手的 Trace 開關。不改 Gameplay 判定。詳見 <a href="CombatDebug%E5%88%A4%E8%AE%80%E6%8C%87%E5%8D%97.md">Combat Debug 判讀指南</a>。</td>
+</tr>
+<tr><td>Camera Debug</td>
+<td>共用攝影機、方向投影與操控幾何</td>
+<td>同上；和 Combat Debug 獨立，關掉一個不等於關掉另一個。</td>
+</tr>
+<tr><td>Round Debug</td>
+<td>Round／RoundState、HP／狀態、倒數與最近結果等教學摘要</td>
+<td>有效本機 Fighting Controller 與 GameMode；多個有效 PIE／Game World 時抑制為 MultiWorld，EditorPreview 不算；引擎畫面訊息全域關閉時為 GlobalMessagesOff。原開啟意圖保留，條件恢復後再顯示。</td>
+</tr>
+<tr><td>PrintFighters</td>
+<td>雙方狀態、HP、攻擊、階段、硬直、防禦與回合摘要</td>
+<td>一次性 Log 加約五秒的畫面訊息；不是持續刷新工具。</td>
+</tr></tbody></table></div>
+<p>關閉使用對應 <code>off</code>。這些開關作用於執行中的物件，不修改 WBP 或 Blueprint Class Defaults；同局回合 Reset 可能保留 Debug 狀態，不要假設 Reset 會全部關閉。</p>
+<p>來源：<a href="../Source/TndaFighter/Fighting/FightingPlayerCharacter.cpp">Player 原始碼</a>、<a href="../Source/TndaFighter/Fighting/FightingPlayerController.cpp">Controller 原始碼</a>、<a href="../Source/TndaFighter/Fighting/Docs/Player.md">Player 模組文件</a>。</p>
+<h3 id="cpu-行為">CPU 行為</h3>
+<pre><code class="language-text">tnda.Debug.CPUAI off
+tnda.Debug.CPUDefense on
+</code></pre>
+<ul>
+<li><code>CPUAI off</code> 立即撤回 AI 控制意圖，已開始的本招可正常收尾；它不是將 CPU 固定成任意戰鬥狀態，也不是停止整個 World。</li>
+<li><code>CPUAI on</code> 保存啟用意圖。只有對局／雙向配對／Controller／Fight 就緒且未被測試移動覆蓋時才取得控制；反覆 on 不會重新開始 StateTree。Log 的 <code>intent</code> 和 <code>reason</code> 要分開看，常見原因有 NotReady、RoundInactive、ManualOff、TestMovement。</li>
+<li><code>CPUDefense on</code>／<code>1</code> 強制防禦意圖；<code>off</code>／<code>0</code> 強制不防禦；<code>auto</code> 交回正式 AI 防禦決策。<code>off</code> <strong>不是 auto</strong>，收尾通常要還原到原本的 auto。</li>
+<li>防禦仍遵守正式資格與狀態，不是無條件無敵；命令不自行播放／中止防禦或挨打動畫，也不直接決定 HP。</li>
+<li>兩個命令只沿當前 World 的 Player 0 雙向配對解析 CPU，不掃描最近角色；entry 或配對失效時會拒絕，不預存給未來對局。</li>
+</ul>
+<p>來源：<a href="../Source/TndaFighter/Fighting/FightingCpuController.cpp">CPU Controller</a>、<a href="../Source/TndaFighter/Fighting/Docs/Cpu.md">CPU 模組文件</a>。</p>
+<h3 id="角色重疊測試">角色重疊測試</h3>
+<pre><code class="language-text">tnda.Debug.FighterOverlap on
+</code></pre>
+<p>命令保存配對 1P／CPU 膠囊原本對 Pawn 的碰撞回應，再讓這一組角色暫時互相重疊；不取消地板、牆或戰鬥 Hurtbox 的所有碰撞。</p>
+<p>還原前先讓兩個膠囊分開，再執行：</p>
+<pre><code class="language-text">tnda.Debug.FighterOverlap off
+</code></pre>
+<p>若仍重疊，off 會拒絕恢復，Log 有 <code>capsules still overlap; separate them first</code>；不要把「已送 off」當成還原成功。再次 on 對同一配對不重複覆蓋保存值。WorldCleanup 會清除該 World 的弱引用快照。來源：<a href="../Source/TndaFighter/Fighting/FightingCharacter.cpp">FightingCharacter.cpp／FFighterOverlapConsoleCommand</a>。</p>
+<h3 id="回饋預覽">回饋預覽</h3>
+<pre><code class="language-text">tnda.Debug.PlayFeedback hit 1
+tnda.Debug.PlayFeedback block 2
+tnda.Debug.PlayFeedback trail 3
+tnda.Debug.PlayFeedback landing
+tnda.Debug.PlayFeedback stop
+</code></pre>
+<p><code>hit</code>／<code>block</code>／<code>trail</code> 只接受可選的 <code>1</code>、<code>2</code>、<code>3</code>，省略為 1；這是 <code>DA_FightingFeedback.AttackSounds</code> 的索引（內部轉為 0 起算），<strong>不是 Command 表的 ID</strong>。<code>landing</code>／<code>stop</code> 不接受第二個參數。種類名稱不分大小寫。</p>
+<p>需要有效本機 Fighting Controller、GameMode、回饋設定及可用資產。預覽建立獨立 PreviewActor，位置約在視點前方 300 cm；landing 還要向下找到可行走地面。成功的新預覽取代舊預覽，stop 移除預覽。缺少對應 Montage、拖尾或整組回饋資產時拒絕；預覽不能當作實際命中、扣血或防禦成立的證據。來源：<a href="../Source/TndaFighter/Fighting/FightingPlayerController.cpp">Controller 的 PlayFeedbackPreview</a>、<a href="../Source/TndaFighter/Fighting/FightingFeedbackSettings.cpp">回饋設定</a>。</p>
+<h2 id="frame-與-round-情境">Frame 與 Round 情境</h2>
+<h3 id="framescenario">FrameScenario</h3>
+<pre><code class="language-text">tnda.Debug.FrameScenario A
+</code></pre>
+<p>接受 <code>A～F</code>、<code>G1</code>、<code>G2</code>（不分大小寫）及 <code>off</code>，必須剛好一個參數。需要同一 Game World 的合法 Player 0／CPU／Controller 與 FightingGameMode；可排入等待 Fight，但不能自動建立對局。對手未回待機時會等待，正式執行期間的上限為十遊戲秒；World 暫停時不推進。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>代號</th>
+<th>操作安排</th>
+<th>主要觀察</th>
+</tr></thead><tbody><tr><td>A</td>
+<td>1P 起手 X，CPU 格擋首擊；雙方在各自恢復可行動時送 X</td>
+<td>幀優勢、先後恢復與後續接觸。</td>
+</tr>
+<tr><td>B</td>
+<td>同 A，但 1P 起手 Y</td>
+<td>與 A 對照不同起手的幀優勢；不保證資料調整後仍是固定數字。</td>
+</tr>
+<tr><td>C</td>
+<td>1P 起手相對前方 6X，被擋後不追擊；CPU 恢復後 X 並沿合法 Link 追加 X</td>
+<td>CPU 反擊及接招；後續由 Command 資料決定。</td>
+</tr>
+<tr><td>D</td>
+<td>1P X 起手、接第二段 X，再在 Link 內立即送中立 X</td>
+<td>一般第三段分支。</td>
+</tr>
+<tr><td>E</td>
+<td>第二段 Preorder 期間先預約相對前方 6X，正式 Enable 消耗預約</td>
+<td>方向分支與 Buffer；預約成功不等於命中／真連段成功。</td>
+</tr>
+<tr><td>F</td>
+<td>使用 320 cm 揮空距離；預約 6X 後，1P 留在原位，受控將 CPU 移到 1P 的另一側</td>
+<td>保存的方向快照與換邊後實際選招；不是自然換邊的驗收替代。</td>
+</tr>
+<tr><td>G1</td>
+<td>250 cm 遠距起手 6Y 越頂；未越過時送空中 6X</td>
+<td>預期拒絕，觀察 crossed／submit。</td>
+</tr>
+<tr><td>G2</td>
+<td>100 cm 近距起手 6Y 越頂；越過那一幀送 6X</td>
+<td>預約及落地後是否接 ID 2，並觀察實際面向與接觸。</td>
+</tr></tbody></table></div>
+<p>執行時保存／暫改 CPU AI、防禦、Combat Debug 與固定幀率（60）；會取消攻擊、重設 HP、安排站位，<strong>不是唯讀顯示工具</strong>。完成、失敗、逾時、Reset 或 WorldCleanup 會還原它持有的設定。</p>
+<p>共同停止命令：</p>
+<pre><code class="language-text">tnda.Debug.FrameScenario off
+</code></pre>
+<p>off 也能停止 RoundScenario。還原 AI／防禦／Debug／幀率，不回溯已發生的站位、HP 或正式結果；D～G 已完成的結果提示可以留在畫面。判定看 <code>done</code>／<code>failed</code>、實際 ID、contact、true_combo、submit 等 Log，不靠預定劇本宣稱成功。詳見 <a href="FrameScenario%E6%83%85%E5%A2%83%E8%A8%AD%E8%A8%88%E8%88%87%E6%93%B4%E5%85%85.md">FrameScenario 情境設計與擴充</a>。</p>
+<h3 id="roundscenario">RoundScenario</h3>
+<pre><code class="language-text">tnda.Debug.RoundScenario cpu_ko
+</code></pre>
+<p>只接受以下一個參數（不分大小寫）。除 reset 外，須已有合法對局與正式 Fight；純到期情境還要求剩餘至少一秒。沒有 <code>RoundScenario off</code>，使用前述 <code>FrameScenario off</code>。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>參數</th>
+<th>設置的條件與預期觀察</th>
+</tr></thead><tbody><tr><td><code>player_ko</code></td>
+<td>1P 降到一擊可擊倒的 HP，CPU 經正式 6X 命中，觀察 CPU 勝／KO。</td>
+</tr>
+<tr><td><code>cpu_ko</code></td>
+<td>CPU 降到一擊可擊倒的 HP，1P 經正式 6X 命中，觀察 1P 勝／KO。</td>
+</tr>
+<tr><td><code>double_ko</code></td>
+<td>雙方低 HP、同幀提交正式 6X，觀察實際雙 KO；未取得雙 KO 就失敗，不補造。</td>
+</tr>
+<tr><td><code>timeover_draw</code></td>
+<td>雙方相同正值 HP，當局期限縮至一遊戲秒，觀察 TimeOver 平手。</td>
+</tr>
+<tr><td><code>player_timeover_win</code></td>
+<td>1P 正值 HP 高於 CPU，縮至一秒，觀察 1P 到期勝。</td>
+</tr>
+<tr><td><code>cpu_timeover_win</code></td>
+<td>CPU 正值 HP 高於 1P，縮至一秒，觀察 CPU 到期勝。</td>
+</tr>
+<tr><td><code>ko_at_timeout</code></td>
+<td>等正式 6X 命中 CPU 時才將當局期限縮至零，要求命中／到期／結果同幀且正式結果為 KO。</td>
+</tr>
+<tr><td><code>reset</code></td>
+<td>呼叫正式 RequestRoundReset；整場未結束且初始化有效的四階段可受理，終局、失效及同批重入會拒絕。暫停中受理也須等恢復 Tick 才清理。</td>
+</tr></tbody></table></div>
+<p>Round 和 Frame 共用一個執行者，合法新情境會先停止及還原舊情境。Round 另保存 CPU 測試移動，增加自己的一層玩家移動忽略，避免後退輸入使展示變成格擋；收尾只撤回自己增加的控制。取消同局未定案的縮時會還原原絕對期限，不補回已經過的時間；正式結果已定案則不改凍結資料。來源：<a href="../Source/TndaFighter/Fighting/FightingFrameScenario.cpp">FightingFrameScenario.cpp</a>、<a href="../Source/TndaFighter/Fighting/Docs/Match.md#%E6%95%99%E5%B8%AB%E5%9B%9E%E5%90%88%E5%B1%95%E7%A4%BA%E8%88%87%E5%94%AF%E8%AE%80%E8%B3%87%E8%A8%8A">Match／教師回合展示</a>。</p>
+<h2 id="連續命中判定診斷">連續命中判定診斷</h2>
+<pre><code class="language-text">tnda.Debug.ContinuousHitStats 1
+tnda.Debug.ContinuousHitUpdateBudget 256
+</code></pre>
+<ul>
+<li><code>ContinuousHitStats</code> 非零時記 <code>ContinuousHitStats prepare</code>／<code>ContinuousHitStats update</code>。prepare 的 pose_samples／prep_ms 是姿勢建置量及耗時；update 包含 actor、command、delta、segments、processed、queries、detect_ms，是判定查詢統計。這不是「命中次數開關」。關閉用 0 或還原原值。</li>
+<li><code>ContinuousHitUpdateBudget</code> 原生 256，使用時夾在 1～256。設 0 不等於關閉連續判定，而是有效預算 1；超過 256 也不擴大上限。</li>
+<li>此上限按單一攻擊者、一次動畫更新的 Active 評估總分段計算，不是全場幀預算。採樣最大間隔為 1/120 動畫秒，和 60 FPS 設計幀是不同概念。</li>
+<li>整段 Montage 的姿勢準備另有256分段硬上限；此CVar只改更新預算，不能放寬準備上限，也不能解除不支援來源／缺少形狀造成的抑制。</li>
+<li>超額時會標記抑制並整批停止新增命中，印 <code>Continuous hit detection disabled: ... segments=... limit=...</code>；不回退成另一套命中算法。低預算會實際改變判定，測完必須還原並用下一招重新觀察。</li>
+</ul>
+<p>來源：<a href="../Source/TndaFighter/Fighting/FightingCharacter.cpp">FightingCharacter.cpp／連續命中評估</a>、<a href="../.scratch/hitbox-continuous-detection/verification-brief.md">連續命中驗證指南</a>。</p>
+<h2 id="gameflow-載入與故障注入">GameFlow 載入與故障注入</h2>
+<h3 id="載入延遲">載入延遲</h3>
+<pre><code class="language-text">tnda.GameFlow.LoadDelay 3
+tnda.GameFlow.AssetDelay 0.5
+</code></pre>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>CVar</th>
+<th>真正延後的事件</th>
+<th>使用與還原</th>
+</tr></thead><tbody><tr><td><code>LoadDelay</code></td>
+<td>正常資料表完成回呼的交付；本身不偽造載入完成或資源</td>
+<td>應在新對戰請求／相應完成事件之前設值。正值才延遲；0／負值不進延遲分支。</td>
+</tr>
+<tr><td><code>AssetDelay</code></td>
+<td>每個已完成真實載入與相依檢查的資產交付</td>
+<td>實作是 <strong><code>Delay × (Index + 1)</code></strong>，索引0也延遲一份；不是依完成次序每項加同一秒數。供觀察進度與取消。</td>
+</tr></tbody></table></div>
+<p>兩者可同時增加等待；不要將畫面卡在載入直接認定為 deadlock。改值不應被當成撤回已排程 ticker 的操作；先取消當前請求／結束測試，再用新請求觀察。收尾還原原值，原生預設均為0。</p>
+<h3 id="failasset-模式表">FailAsset 模式表</h3>
+<pre><code class="language-text">tnda.GameFlow.FailAsset 8
+</code></pre>
+<p>這是整數 CVar，不帶值可查目前模式。<code>0</code> 關閉，其他未列整數沒有定義的展示模式；不是 <code>on|off</code> 命令。</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>值</th>
+<th>觸發位置與用途</th>
+<th>清除行為</th>
+</tr></thead><tbody><tr><td><code>0</code></td>
+<td>不注入故障</td>
+<td>關閉值。</td>
+</tr>
+<tr><td><code>1</code></td>
+<td>stage1 資源完成邊界注入必要場地失敗</td>
+<td>ConsumeRequiredFault 成功消耗後歸0。</td>
+</tr>
+<tr><td><code>2</code></td>
+<td>Player Blueprint 類別完成邊界注入失敗</td>
+<td>消耗後歸0。不是 CPU 類別專用模式。</td>
+</tr>
+<tr><td><code>3</code></td>
+<td>必要資料表完成／驗證邊界注入失敗</td>
+<td>消耗後歸0。</td>
+</tr>
+<tr><td><code>4</code></td>
+<td>蒙太奇載入階段的完成邊界注入失敗</td>
+<td>消耗後歸0。</td>
+</tr>
+<tr><td><code>5</code></td>
+<td>準備期的已設定特效故障；戰鬥解析回饋時也會略過命中特效、拖尾與落地特效</td>
+<td>本路徑不自動清除，手動還原。</td>
+</tr>
+<tr><td><code>6</code></td>
+<td>準備期的已設定音效故障；戰鬥解析回饋時略過攻擊／受擊與落地音</td>
+<td>不自動清除，手動還原。</td>
+</tr>
+<tr><td><code>7</code></td>
+<td>準備期的已設定 BGM 故障；解析戰鬥 BGM cue 時略過音樂資產</td>
+<td>不自動清除，手動還原；不是立即停止既有播放的靜音鍵。</td>
+</tr>
+<tr><td><code>8</code></td>
+<td>stage1 啟動、揭幕前故障</td>
+<td>須正式 MatchRequest 路徑，GameMode Tick 消耗後歸0。</td>
+</tr>
+<tr><td><code>9</code></td>
+<td>stage1 已揭幕後的初始化故障，重新以黑幕及致命框呈現</td>
+<td>須正式請求活動、非 travel、回合已初始化及揭幕；下一合格 Tick 消耗後歸0。</td>
+</tr></tbody></table></div>
+<p><strong>時機很重要：</strong> 1～7 在相應準備邊界之前設定；對局已完成載入後再設1～4，不會倒回去重做該次載入。5～7 在戰鬥中還可測可選回饋缺失，但和準備期出現 Fatal MessageBox 是不同路徑。已播放的音訊不一定因下一次解析略過資產而立即停止。</p>
+<p>即使1～4／8／9設計為一次性，沒有走到合格消耗點時仍可能留下原值。每案收尾查回CVar，還原原值；不要只假設已經清零。來源：<a href="../Source/TndaFighter/GameFlow/TndaGameFlowSubsystem.cpp">GameFlow</a>、<a href="../Source/TndaFighter/Fighting/FightingFeedbackSettings.cpp">回饋解析</a>。</p>
+<h2 id="editor-清理與測試工具">Editor 清理與測試工具</h2>
+<h3 id="cleanflopai">CleanFlopAI</h3>
+<pre><code class="language-text">tnda.Editor.CleanFlopAI
+tnda.Editor.CleanFlopAI preview
+tnda.Editor.CleanFlopAI apply
+</code></pre>
+<p>不帶參數等同 preview，只預覽；只有小寫 <code>apply</code> 才修改及儲存。參數必須是零個或一個小寫 <code>preview</code>／<code>apply</code>，沒有大小寫自動轉換。只能在 Editor GameThread 且沒有 PIE 時執行。</p>
+<p>固定清理以下十個 Blueprint 的 <code>/Script/FlopAI.FlopAIBlueprintMetadata</code> 擴充，不是全 Content Browser 清理，也不包括一般 <code>WBP_SystemMessageBox</code>：</p>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>區域</th>
+<th>固定目標</th>
+</tr></thead><tbody><tr><td>Anims</td>
+<td><code>/Game/Fighting/Anims/ABP_Manny_Combat</code></td>
+</tr>
+<tr><td>Fighting Blueprints</td>
+<td><code>/Game/Fighting/Blueprints/BP_FightingCamera</code>、<code>BP_FightingCpuController</code>、<code>BP_FightingPlayerController</code>、<code>BP_FightingPlayerCharacter</code>、<code>BP_FightingCpuCharacter</code>、<code>BP_FightingGameMode</code>（各名稱均在同一目錄）</td>
+</tr>
+<tr><td>UI</td>
+<td><code>/Game/UI/WBP_GameFlowLoading</code>、<code>/Game/UI/WBP_FatalMessageBox</code>、<code>/Game/UI/WBP_EntryMenu</code></td>
+</tr></tbody></table></div>
+<p>流程先檢查整批；apply 遇到任何目標 dirty 就拒絕，不能拿這個工具順便處理使用者未儲存變更。有 metadata 的目標還須檔案存在、可寫且不是編譯錯誤；修改前在 <code>Saved/MetadataCleanup/&lt;GUID&gt;/</code> 備份。只移除指定擴充，不重編圖表，避免外掛又附加 metadata。</p>
+<p>看最後的 <code>metadata</code>、<code>saved</code>、<code>backup</code> 與 <code>failed reason</code>：零 metadata／零 saved 可以是成功的無需修改；若中途儲存失敗，先前成功儲存的資產不會全批自動回滾，須依Log及備份判定。詳細流程與備份還原見 <a href="../Source/TndaFighter/Editor/README.md">Editor 模組文件</a>。</p>
+<h3 id="reimportcommand">ReimportCommand</h3>
+<pre><code class="language-text">tnda.Test.ReimportCommand
+</code></pre>
+<p>Editor 測試用，固定重匯入 <code>/Game/DataTable/DT_Command</code> 已登記的 CSV，走正式 FReimportManager，讓既有 PIE 的熱更新 probe 不必由 Automation runner 先停世界。Log 為 <code>CPU_REIMPORT result=PASS|FAIL</code>。</p>
+<p>這會修改<strong>表格的記憶體內容</strong>，不是唯讀檢查；命令不儲存 package、不自行保存原CSV／表格快照。執行前記下dirty狀態、備份來源與正式資產，測完還原來源並重新匯入核對，不要把測試資料存進正式資產。來源：<a href="../Source/TndaFighter/DataTable/Tests/TndaCommandAssetReimportTests.cpp">TndaCommandAssetReimportTests.cpp</a>。</p>
+<h3 id="rounddebugworld">RoundDebugWorld</h3>
+<pre><code class="language-text">tnda.Test.RoundDebugWorld on
+tnda.Test.RoundDebugWorld preview
+tnda.Test.RoundDebugWorld off
+</code></pre>
+<ul>
+<li>只接受小寫 <code>on</code>／<code>preview</code>／<code>off</code>。on／preview 須活動 PIE，且沒有已存在的 fixture；一次只能有一個。</li>
+<li>on 建立空白 <code>Game</code> World，用來驗證 Round Debug 的 MultiWorld 抑制；preview 建立 <code>EditorPreview</code>，應不增加有效遊戲 World 計數。</li>
+<li>不生成角色、不改正式對局或展示開關。off 移除測試 World 並解除訂閱；PIE 結束也會清理。不能把它當成第二局玩家對戰啟動命令。</li>
+</ul>
+<p>來源：<a href="../Source/TndaFighter/Fighting/Tests/FightingRoundTeachingWorldFixture.cpp">FightingRoundTeachingWorldFixture.cpp</a>。</p>
+<h2 id="常用操作流程">常用操作流程</h2>
+<h3 id="固定-cpu觀察攻防與接招">固定 CPU，觀察攻防與接招</h3>
+<ol>
+<li>正式進入Fight，記下AI意圖、防禦覆寫及Debug開關。</li>
+<li><code>tnda.Debug.CPUAI off</code>，等現有本招收尾。</li>
+<li><code>tnda.Debug.CPUDefense off</code> 觀察命中，或 <code>on</code> 觀察格擋。</li>
+<li><code>tnda.Debug.ShowCombatDebug on</code>，用U／I加相對方向操作。</li>
+<li>收尾恢復原AI／防禦／Debug；若原值為原生預設，通常為 <code>CPUDefense auto</code>、<code>CPUAI on</code>、<code>ShowCombatDebug off</code>，但先停止進行中的Frame／Round情境，以免其還原快照再蓋回你的值。</li>
+</ol>
+<h3 id="逐格查看-activebuffer-與硬直">逐格查看 Active、Buffer 與硬直</h3>
+<ol>
+<li>開Combat Debug；以小鍵盤減號調慢，記倍率。</li>
+<li>出招後按Space暫停，再用小鍵盤Decimal逐格。</li>
+<li>看Attack Frame／Active軌跡／Buffer剩餘秒數，勿把Step N當動畫幀。</li>
+<li>用Space恢復，將倍率還原原值。輔助引擎命令 <code>slomo 1</code> 可回原生常用倍率，但不是 <code>tnda.*</code>，也不應覆寫原本就有的其他倍率。</li>
+</ol>
+<h3 id="一鍵展示情境與回合結果">一鍵展示情境與回合結果</h3>
+<pre><code class="language-text">tnda.Debug.FrameScenario E
+tnda.Debug.FrameScenario off
+tnda.Debug.ShowRoundDebug on
+tnda.Debug.RoundScenario cpu_ko
+</code></pre>
+<p>一次觀察一個情境，看實際done／failed；手動取消Round同樣用FrameScenario off。需要重新開始當局可使用RoundScenario reset；整場終局要走〈再來一局〉或重新開始，不以reset繞過終局限制。</p>
+<h3 id="在遊戲中查看-fatal-messagebox">在遊戲中查看 Fatal MessageBox</h3>
+<ol>
+<li>entry開PIE，停在主選單；先查 <code>tnda.GameFlow.FailAsset</code> 並記原值。</li>
+<li>輸入 <code>tnda.GameFlow.FailAsset 8</code>，再按〈開始對戰〉。應在stage1揭幕前顯示黑幕上的致命框。</li>
+<li>或正常進入stage1、等HUD揭幕後再設 <code>tnda.GameFlow.FailAsset 9</code>，觀察揭幕後重新黑幕。</li>
+<li>Log應有 <code>Game flow: failure message shown</code>；若是 <code>native failure fallback</code>，看到的是原生備援，不是 <code>WBP_FatalMessageBox</code>。</li>
+<li>看完按〈確認並結束遊戲〉。產品預期結束PIE並保留Editor；之後核對故障值並還原。</li>
+</ol>
+<p>長理由捲動、Enter／Space／滑鼠確認與背景隔離的完整案例見 <a href="../.scratch/fatal-message-wbp/verification-brief.md">Fatal MessageBox 人工指南</a>。本手冊不把既有Entry選單退出回歸當成致命框退出已驗證。</p>
+<h3 id="觀察載入進度與取消">觀察載入進度與取消</h3>
+<ol>
+<li>先記三個GameFlow CVar原值，確保不是故障測試殘留。</li>
+<li>在開始請求前設 <code>LoadDelay 3</code>、<code>AssetDelay 0.5</code>，從entry開始對戰。</li>
+<li>觀察完成數、百分比、資源名稱及〈取消〉／Esc；延遲交付也應遵守請求serial，舊回呼不得建立新對戰。</li>
+<li>取消或完成後還原兩個延遲CVar，再以新請求驗證正常流程。詳見 <a href="../Source/TndaFighter/GameFlow/README.md">GameFlow 文件</a>。</li>
+</ol>
+<h3 id="驗證判定預算保護">驗證判定預算保護</h3>
+<ol>
+<li>查回並記原預算，開 <code>ContinuousHitStats 1</code>。</li>
+<li>暫設 <code>ContinuousHitUpdateBudget 1</code>，讓招式一次動畫更新跨多個Active分段。</li>
+<li>看是否印出超額警告與segments／limit；這個操作會抑制命中，不是效能優化開關。</li>
+<li>還原預算及stats原值，再出新招觀察正常判定。不要把刻意低預算下的漏判當成正式招式資料錯誤。</li>
+</ol>
+<h2 id="還原與疑難排解">還原與疑難排解</h2>
+<h3 id="收尾檢查">收尾檢查</h3>
+<ul>
+<li>停止Frame／Round情境，確認 <code>restored</code> 記錄；停止回饋預覽。</li>
+<li>膠囊分開後關閉Overlap，確認恢復成功。</li>
+<li>還原CPU AI、防禦覆寫、各Debug開關、World倍率／暫停及五個CVar的原值。</li>
+<li>Editor測試World off；Reimport還原來源與表格，清理apply依備份核對結果。</li>
+<li>自動測試曾關閉背景節流時還原原值；若你只是手動操作而沒改它，不需另改設定。</li>
+<li>最後核對dirty packages、原始資產／CSV與Git diff；不儲存他人的既有dirty變更。</li>
+</ul>
+<h3 id="常見現象">常見現象</h3>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>現象</th>
+<th>先查什麼</th>
+</tr></thead><tbody><tr><td><code>Command not recognized</code></td>
+<td>拼字、實際build是否有該guard、Editor-only工具是否在封裝遊戲；用DumpConsoleCommands查Command，五個CVar要個別查。</td>
+</tr>
+<tr><td>開關命令只印Usage</td>
+<td>是否漏參數、多帶參數，或把Command當CVar查詢。</td>
+</tr>
+<tr><td>CPUAI on但CPU不動</td>
+<td>看reason、是否正式Fight、雙向配對／Controller就緒、CPU測試移動是否仍覆蓋。</td>
+</tr>
+<tr><td>CPUDefense off後不恢復AI防禦</td>
+<td>off是強制不防禦，原本Auto就應還原auto。</td>
+</tr>
+<tr><td>熱鍵無反應</td>
+<td>是否主鍵盤誤當小鍵盤、遊戲焦點、右Ctrl且左Ctrl未按、UIOnly模態、Shipping或F12被除錯器攔截。</td>
+</tr>
+<tr><td>Esc直接停止PIE</td>
+<td>檢查Editor的Stop快捷鍵及目前視窗焦點；此時未必進入專案的BattleHUD暫停路徑。</td>
+</tr>
+<tr><td>Round摘要消失但Combat Debug仍在</td>
+<td>Round摘要使用引擎screen messages及單Game World資格；Combat Debug走Canvas回呼，兩者顯示條件不同。</td>
+</tr>
+<tr><td>FrameScenario長時間等待</td>
+<td>未進Fight、有人未落地／仍有攻擊或硬直、World暫停、安全ArenaFloor站位不成立；看queued／refused／timeout。</td>
+</tr>
+<tr><td>FighterOverlap off沒有恢復</td>
+<td>兩個膠囊是否仍重疊、保存的配對是否失效；以成功Log判定。</td>
+</tr>
+<tr><td>Fault 8／9沒有出現致命框</td>
+<td>是否由entry正式開始、是否走到消耗點；9還要揭幕與活動請求，暫停可使GameMode Tick不前進。</td>
+</tr>
+<tr><td>下次PIE仍載入很慢／回饋缺少</td>
+<td>查三個GameFlow CVar；它們可跨PIE保留，5～7尤其不自動清除。</td>
+</tr>
+<tr><td>預算設0仍有判定／漏判</td>
+<td>使用時夾成1，不是關閉；看超額抑制警告，還原後出新招。</td>
+</tr>
+<tr><td>舊CPU防禦指令無效</td>
+<td><code>CpuAlwaysDef</code>已移除，使用CPUDefense。</td>
+</tr></tbody></table></div>
+<h2 id="來源與維護">來源與維護</h2>
+<div class="table-scroll" role="region" aria-label="資料表" tabindex="0"><table><thead><tr><th>查核項目</th>
+<th>第一手來源</th>
+</tr></thead><tbody><tr><td>全部18個入口</td>
+<td>Source／Plugins／Config的<code>FAutoConsoleCommand*</code>與<code>TAutoConsoleVariable</code>定義；Editor實際列出13個Command並個別查回5個CVar。</td>
+</tr>
+<tr><td>除錯熱鍵、Round摘要、回饋預覽</td>
+<td><a href="../Source/TndaFighter/Fighting/FightingPlayerController.cpp">FightingPlayerController.cpp</a>：SetupInputComponent、各熱鍵handler、SetShowRoundDebug、RunFeedbackPreview。</td>
+</tr>
+<tr><td>Combat／Camera／PrintFighters</td>
+<td><a href="../Source/TndaFighter/Fighting/FightingPlayerCharacter.cpp">FightingPlayerCharacter.cpp</a>。</td>
+</tr>
+<tr><td>CPUAI／CPUDefense與還原意圖</td>
+<td><a href="../Source/TndaFighter/Fighting/FightingCpuController.cpp">FightingCpuController.cpp</a>、<a href="../Source/TndaFighter/Fighting/FightingCpuCharacter.h">FightingCpuCharacter.h</a>。</td>
+</tr>
+<tr><td>Overlap／連續判定CVar</td>
+<td><a href="../Source/TndaFighter/Fighting/FightingCharacter.cpp">FightingCharacter.cpp</a>。</td>
+</tr>
+<tr><td>Frame／Round全部參數及還原</td>
+<td><a href="../Source/TndaFighter/Fighting/FightingFrameScenario.cpp">FightingFrameScenario.cpp</a>。</td>
+</tr>
+<tr><td>延遲／必要故障</td>
+<td><a href="../Source/TndaFighter/GameFlow/TndaGameFlowSubsystem.cpp">TndaGameFlowSubsystem.cpp</a>。</td>
+</tr>
+<tr><td>5～7在戰鬥回饋解析的用途</td>
+<td><a href="../Source/TndaFighter/Fighting/FightingFeedbackSettings.cpp">FightingFeedbackSettings.cpp</a>。</td>
+</tr>
+<tr><td>Editor清理範圍及備份</td>
+<td><a href="../Source/TndaFighter/Editor/TndaBlueprintMetadataCleanup.cpp">TndaBlueprintMetadataCleanup.cpp</a>。</td>
+</tr>
+<tr><td>兩個Editor測試入口</td>
+<td><a href="../Source/TndaFighter/DataTable/Tests/TndaCommandAssetReimportTests.cpp">TndaCommandAssetReimportTests.cpp</a>、<a href="../Source/TndaFighter/Fighting/Tests/FightingRoundTeachingWorldFixture.cpp">FightingRoundTeachingWorldFixture.cpp</a>。</td>
+</tr>
+<tr><td>主選單／載入／HUD／訊息按鍵</td>
+<td><a href="../Source/TndaFighter/GameFlow/TndaEntryMenuWidget.cpp">TndaEntryMenuWidget.cpp</a>、<a href="../Source/TndaFighter/GameFlow/TndaGameFlowLoadingWidget.cpp">TndaGameFlowLoadingWidget.cpp</a>、<a href="../Source/TndaFighter/Fighting/FightingBattleHUD.cpp">FightingBattleHUD.cpp</a>、<a href="../Source/TndaFighter/UI/SystemMessageBox.cpp">SystemMessageBox.cpp</a>。</td>
+</tr>
+<tr><td>實際玩家輸入</td>
+<td>Editor回讀<code>BP_FightingPlayerController</code>、<code>BP_FightingPlayerCharacter</code>與<code>/Game/Fighting/Input/IMC_Combat</code>的DefaultKeyMappings；<a href="../Config/DefaultInput.ini">DefaultInput.ini</a>提供Console與全螢幕設定。</td>
+</tr></tbody></table></div>
+<p>本手冊不把<code>Automation RunTests TndaFighter.*</code>誤列成<code>tnda.*</code> Console入口：前者是引擎Automation命令及專案測試名稱。各功能測試範圍、重跑方式與實測結果仍以對應模組README／<code>.scratch/&lt;feature&gt;/verification.md</code>為準。</p>
+<p>新增、刪除或改名指令時，同步更新本頁總表、詳細語法、組態guard與還原方式；修改熱鍵時同查C++綁定、Widget鍵盤處理、IMC資產及引擎快捷鍵衝突。不要僅搜尋呼叫範例就把舊名稱當成仍註冊的入口。</p>
+
+<footer>本頁由 <a href="開發除錯指令與熱鍵手冊.md">Markdown 原稿</a>轉換，可離線閱讀。更新內容時，請同步重新產生 HTML。</footer>
+</main>
+<script>
+(() => {
+  const main = document.querySelector('main');
+  const headings = [...main.querySelectorAll('h2, h3')];
+  const nav = document.getElementById('chapter-links');
+  const entries = [];
+  const navLinks = new Map();
+  const element = (tag, text, className) => { const el = document.createElement(tag); if (text) el.textContent = text; if (className) el.className = className; return el; };
+  let subnav, currentTitle;
+  headings.forEach(heading => {
+    const link = element('a', heading.textContent);
+    link.href = '#' + heading.id;
+    if (heading.tagName === 'H2') {
+      currentTitle = heading.textContent;
+      const group = element('div', '', 'nav-group');
+      const row = element('div', '', 'nav-row');
+      row.append(link); group.append(row); nav.append(group);
+      navLinks.set(heading.id, link);
+      subnav = element('ul', '', 'subnav'); subnav.id = 'nav-' + heading.id; subnav.hidden = true; group.append(subnav);
+      const next = headings[headings.indexOf(heading) + 1];
+      if (next && next.tagName === 'H3') {
+        const button = element('button', '›', 'expand'); button.setAttribute('aria-label', '展開' + currentTitle + '子章節'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-controls', subnav.id);
+        const list = subnav;
+        button.addEventListener('click', () => { list.hidden = !list.hidden; button.setAttribute('aria-expanded', String(!list.hidden)); button.setAttribute('aria-label', (list.hidden ? '展開' : '收合') + heading.textContent + '子章節'); }); row.append(button);
+      }
+    } else { const li = element('li'); li.append(link); subnav.append(li); }
+    let text = '', node = heading.nextElementSibling;
+    while (node && !/^H[23]$/.test(node.tagName)) { text += ' ' + node.textContent; node = node.nextElementSibling; }
+    entries.push({ title: heading.textContent, context: currentTitle, text: text.replace(/\s+/g, ' ').trim(), id: heading.id });
+  });
+  const commandHeading = document.getElementById('指令總表');
+  const commandTable = commandHeading.nextElementSibling.nextElementSibling.querySelector('table');
+  [...commandTable.querySelectorAll('tbody tr')].forEach((row, index) => {
+    row.id = 'command-' + index;
+    entries.unshift({ title: row.cells[0].textContent.trim(), context: '指令總表', text: [...row.cells].slice(1).map(cell => cell.textContent).join(' ').replace(/\s+/g, ' ').trim(), id: row.id });
+  });
+  const input = document.getElementById('manual-search');
+  const results = document.getElementById('search-results');
+  const items = document.getElementById('search-items');
+  const status = document.getElementById('search-status');
+  const closeSearch = () => { results.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  input.addEventListener('input', () => {
+    const query = input.value.trim().toLowerCase(); items.replaceChildren();
+    if (!query) { closeSearch(); return; }
+    const terms = query.split(/\s+/);
+    const matches = entries.filter(entry => terms.every(term => (entry.title + ' ' + entry.context + ' ' + entry.text).toLowerCase().includes(term))).sort((a, b) => Number(b.title.toLowerCase().includes(query)) - Number(a.title.toLowerCase().includes(query)));
+    status.textContent = matches.length ? '找到 ' + matches.length + ' 個位置' + (matches.length > 30 ? '，顯示前 30 個；可增加關鍵字縮小範圍' : '；Enter 跳到第一項') : '沒有符合項目，試試 CPU、逐格、Fatal 或載入';
+    matches.slice(0, 30).forEach(entry => {
+      const link = element('a'); link.href = '#' + entry.id;
+      link.append(element('strong', entry.title));
+      const at = Math.max(0, entry.text.toLowerCase().indexOf(terms[0]) - 28);
+      link.append(element('small', entry.context + ' · ' + (at ? '…' : '') + entry.text.slice(at, at + 110) + (entry.text.length > at + 110 ? '…' : '')));
+      link.addEventListener('click', closeSearch); items.append(link);
+    });
+    results.hidden = false; input.setAttribute('aria-expanded', 'true');
+  });
+  input.addEventListener('focus', () => { if (input.value.trim()) input.dispatchEvent(new Event('input')); });
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !results.hidden) { event.preventDefault(); items.querySelector('a')?.click(); input.blur(); }
+    if (event.key === 'ArrowDown' && !results.hidden) { event.preventDefault(); items.querySelector('a')?.focus(); }
+  });
+  items.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault(); const links = [...items.querySelectorAll('a')]; const index = links.indexOf(document.activeElement); const next = index + (event.key === 'ArrowDown' ? 1 : -1);
+    if (next < 0) input.focus(); else links[Math.min(next, links.length - 1)]?.focus();
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('.search-box')) closeSearch(); });
+  const sidebar = document.getElementById('chapter-nav');
+  const toggle = document.getElementById('menu-toggle');
+  const overlay = document.getElementById('nav-overlay');
+  const setMenu = open => { sidebar.classList.toggle('open', open); overlay.classList.toggle('visible', open); toggle.setAttribute('aria-expanded', String(open)); if (matchMedia('(max-width: 760px)').matches) sidebar.inert = !open; if (open) document.getElementById('menu-close').focus(); };
+  toggle.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
+  const closeMenu = () => { setMenu(false); toggle.focus(); };
+  document.getElementById('menu-close').addEventListener('click', closeMenu); overlay.addEventListener('click', closeMenu);
+  sidebar.addEventListener('click', event => { if (event.target.closest('a')) { setMenu(false); main.focus({ preventScroll: true }); } });
+  const mobile = matchMedia('(max-width: 760px)'); const syncMenu = () => { setMenu(false); sidebar.inert = mobile.matches; }; mobile.addEventListener('change', syncMenu); syncMenu();
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); input.focus(); input.select(); }
+    if (event.key === 'Escape') { if (!results.hidden) { closeSearch(); input.focus(); } if (sidebar.classList.contains('open')) closeMenu(); }
+  });
+  let scheduled = false;
+  const updatePosition = () => {
+    const threshold = mobile.matches ? 150 : 112;
+    let current = main.querySelector('h2');
+    main.querySelectorAll('h2').forEach(heading => { if (heading.getBoundingClientRect().top <= threshold) current = heading; });
+    navLinks.forEach((link, id) => { if (id === current.id) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current'); }); scheduled = false;
+  };
+  addEventListener('scroll', () => { if (!scheduled) { scheduled = true; requestAnimationFrame(updatePosition); } }, { passive: true }); updatePosition();
+})();
+</script>
+</body>
+</html>

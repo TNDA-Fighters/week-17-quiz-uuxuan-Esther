@@ -32,7 +32,7 @@ public:
 	/** 唯讀正式意圖，不受測試移動暫時覆蓋影響。 */
 	UFUNCTION(BlueprintPure, Category = "CPU AI")
 	bool IsAIEnabled() const { return bAIEnabled; }
-	/** 唯讀控制仲裁原因：NotReady／ManualOff／TestMovement，None 表示可由 StateTree 執行。
+	/** 唯讀控制仲裁原因：NotReady／RoundInactive／Versus（雙人對戰由 2P 操作）／ManualOff／TestMovement，None 表示可由 StateTree 執行。
 	 * 不包含攻擊或空中的行動鎖，這些資格由執行中的 StateTree 處理；查詢不啟停流程。
 	 */
 	FName GetAIControlBlockReason() const;

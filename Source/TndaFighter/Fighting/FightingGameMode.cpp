@@ -523,7 +523,7 @@ bool AFightingGameMode::SubmitResolvedRound(int32 ExpectedRound, AFightingCharac
 		: EFightingAnnouncementCue::KO);
 	UE_LOG(LogTndaFighter, Log,
 		TEXT("Round result: round=%d winner=%s draw=%d reason=%s player_hp=%d cpu_hp=%d player_cause=%s cpu_cause=%s frame=%llu world=%.6f remaining=%.6f expired=%d"),
-		Result.Round, Result.bDraw ? TEXT("None") : Result.Winner == EFightingRoundWinner::Player ? TEXT("1P") : TEXT("CPU"),
+		Result.Round, Result.bDraw ? TEXT("None") : Result.Winner == EFightingRoundWinner::Player ? TEXT("1P") : IsVersusMatch() ? TEXT("2P") : TEXT("CPU"),
 		Result.bDraw, *UEnum::GetValueAsString(Result.Reason), Result.PlayerHealth, Result.CpuHealth,
 		*UEnum::GetValueAsString(Result.PlayerCause), *UEnum::GetValueAsString(Result.CpuCause), GFrameCounter, Now, Result.RemainingSeconds, bTimeExpired);
 	OnRoundResult.Broadcast(Result);

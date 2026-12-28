@@ -4,6 +4,11 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "FightingCpuController.h"
+#include "FightingGameMode.h"
+#include "FightingPlayerCharacter.h"
+#include "FightingPlayerController.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/DamageEvents.h"
 #include "TimerManager.h"
@@ -49,7 +54,89 @@ void AFightingCpuCharacter::Tick(float DeltaSeconds)
 	{
 		CpuController->RefreshAIControl();
 	}
+	// 雙人模式由 2P 鍵盤取代 AI；Controller 仲裁已在上面以 Versus 原因停止 StateTree。
+	if (IsVersusControlled())
+	{
+		UpdateVersusInput();
+		return;
+	}
 	UpdateTestMovement();
+}
+
+bool AFightingCpuCharacter::IsVersusControlled() const
+{
+	const UWorld* World = GetWorld();
+	const AFightingGameMode* Mode = World ? World->GetAuthGameMode<AFightingGameMode>() : nullptr;
+	return Mode && Mode->IsVersusMatch();
+}
+
+void AFightingCpuCharacter::UpdateVersusInput()
+{
+	// 0. 2P 與 1P 走路速度與手感必須一致：CPU 藍圖的移動參數是為 AI 調的（比 1P 快），
+	//    雙人模式每幀以 1P 的地面移動參數為準，只改本局執行中的元件，不改 CPU 藍圖資產。
+	const AFightingCharacter* Other = GetOpponent();
+	UCharacterMovementComponent* OwnMovement = GetCharacterMovement();
+	const UCharacterMovementComponent* OtherMovement = IsValid(Other) ? Other->GetCharacterMovement() : nullptr;
+	if (OwnMovement && OtherMovement && OwnMovement->MaxWalkSpeed != OtherMovement->MaxWalkSpeed)
+	{
+		UE_LOG(LogTndaFighter, Log, TEXT("Versus movement: 2P walk speed %.0f -> %.0f (match 1P)"),
+			OwnMovement->MaxWalkSpeed, OtherMovement->MaxWalkSpeed);
+	}
+	if (OwnMovement && OtherMovement)
+	{
+		OwnMovement->MaxWalkSpeed = OtherMovement->MaxWalkSpeed;
+		OwnMovement->MaxAcceleration = OtherMovement->MaxAcceleration;
+		OwnMovement->BrakingDecelerationWalking = OtherMovement->BrakingDecelerationWalking;
+		OwnMovement->GroundFriction = OtherMovement->GroundFriction;
+	}
+
+	// 1. 兩人共用同一把鍵盤，所以讀的是本機 1P Controller 的按鍵狀態；2P 沒有自己的 Controller。
+	APlayerController* KeyboardOwner = UGameplayStatics::GetPlayerController(this, 0);
+	const bool bXDown = KeyboardOwner && KeyboardOwner->IsInputKeyDown(EKeys::NumPadOne);
+	const bool bYDown = KeyboardOwner && KeyboardOwner->IsInputKeyDown(EKeys::NumPadTwo);
+	const bool bXPressed = bXDown && !bVersusAttackXHeld;
+	const bool bYPressed = bYDown && !bVersusAttackYHeld;
+	bVersusAttackXHeld = bXDown;
+	bVersusAttackYHeld = bYDown;
+	if (!KeyboardOwner || !IsRoundFight())
+	{
+		VersusRelativeDirection = ERelativeDirection::Neutral;
+		return;
+	}
+
+	// 2. ← → 為畫面左右、↑ ↓ 只作出招的 8／2 條件；相反鍵同時按住互相抵銷，與 1P 的軸值合成一致。
+	const float MoveX = (KeyboardOwner->IsInputKeyDown(EKeys::Right) ? 1.0f : 0.0f) - (KeyboardOwner->IsInputKeyDown(EKeys::Left) ? 1.0f : 0.0f);
+	const float MoveY = (KeyboardOwner->IsInputKeyDown(EKeys::Up) ? 1.0f : 0.0f) - (KeyboardOwner->IsInputKeyDown(EKeys::Down) ? 1.0f : 0.0f);
+
+	// 3. 與 1P 共用格鬥攝影機的 Yaw 當「畫面右」；攝影機無效時退回 Controller 旋轉。
+	FRotator CameraRotation = KeyboardOwner->GetControlRotation();
+	if (const AFightingPlayerController* FightingController = Cast<AFightingPlayerController>(KeyboardOwner))
+	{
+		FightingController->GetFightingCameraRotation(CameraRotation);
+	}
+	const FVector ScreenRight = FRotationMatrix(FRotator(0.0f, CameraRotation.Yaw, 0.0f)).GetUnitAxis(EAxis::Y);
+	FVector OpponentDirection;
+	VersusRelativeDirection = TryGetOpponentDirection(OpponentDirection)
+		? ClassifyRelativeDirection(ScreenRight * MoveX, OpponentDirection)
+		: ERelativeDirection::Neutral;
+
+	// 4. 只有可行動狀態（Neutral／Defending）才提交主動移動；攻擊、硬直與終態期間的方向只保留語意。
+	if (MoveX != 0.0f && IsCombatStateActionable(GetCombatState()))
+	{
+		AddMovementInput(ScreenRight, MoveX);
+	}
+
+	// 5. 出招方向集合與 1P 的 SampleAttackDirections 相同：6／4 由相對方向決定，8／2 由 Y 軸決定。
+	if (bXPressed || bYPressed)
+	{
+		TArray<int32> Directions;
+		if (VersusRelativeDirection == ERelativeDirection::Forward6) { Directions.Add(6); }
+		else if (VersusRelativeDirection == ERelativeDirection::Backward4) { Directions.Add(4); }
+		if (MoveY > 0.0f) { Directions.Add(8); }
+		else if (MoveY < 0.0f) { Directions.Add(2); }
+		// 同幀兩鍵都按時以 X 為準，與 1P 兩個 Action 各自起招時由共用入口拒絕第二招的結果一致。
+		SubmitCommand(bXPressed ? FName(TEXT("X")) : FName(TEXT("Y")), Directions);
+	}
 }
 
 void AFightingCpuCharacter::UpdateTestMovement()
@@ -210,6 +297,14 @@ const TCHAR* AFightingCpuCharacter::GetDefenseOverrideName(EFightingCpuDefenseOv
 EFightingDefenseSource AFightingCpuCharacter::EvaluateDefenseIntentAs(ECombatState AssumedState) const
 {
 	if (GetWorld() && !IsRoundFight()) { return EFightingDefenseSource::None; }
+	// 雙人模式：2P 與 1P 使用完全相同的後退防禦資格（地面、可防禦狀態、方向為 4），不看 CPU 防禦覆寫與 AI 週期。
+	if (IsVersusControlled())
+	{
+		const UCharacterMovementComponent* MovementComponent = GetCharacterMovement();
+		const bool bCanGuard = AFightingPlayerCharacter::EvaluateBackwardGuardEligibility(
+			true, IsValid(MovementComponent) && MovementComponent->IsMovingOnGround(), AssumedState, VersusRelativeDirection);
+		return bCanGuard ? EFightingDefenseSource::PlayerBackward : EFightingDefenseSource::None;
+	}
 	// KnockedOut／Victory 的防禦一律無效（規格 5）；其他狀態不看 AssumedState，覆寫 on 在 Attacking／Hitstun 中仍為防禦命中。
 	if (IsCombatStateEnded(AssumedState))
 	{

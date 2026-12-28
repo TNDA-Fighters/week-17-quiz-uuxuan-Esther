@@ -98,6 +98,19 @@ Week 15 的 `GetMatchState()` 保存 Match 身分、Player／CPU 勝場、Displa
 
 每次實際重設只加一個 Round、清結果並發布一次 Preparing；仍須站穩擂台、ROUND／READY 各兩遊戲秒才開戰。被中止回合不產生結果。Reset 中的事件不能再次受理；播放 instance 身分、CommandBuffer 代次及硬直排程代次使舊事件失效。
 
+## 對戰模式與雙人對戰（第十七週實作測驗）
+
+主選單選到的模式由 GameFlow 帶進 stage1，`AFightingGameMode::InitGame()` 讀一次存為 `ActiveMatch`（見 [GameFlow](../../GameFlow/README.md)）。`IsVersusMatch()` 為 true 時：
+
+- `AFightingCpuController::GetAIControlBlockReason()` 回傳 `Versus`，StateTree 不執行，`tnda.Debug.CPUAI on` 也無法接管。
+- `AFightingCpuCharacter::UpdateVersusInput()` 每幀讀本機 1P Controller 的鍵盤：← → 依格鬥攝影機的畫面左右移動並分類 6／4，↑ ↓ 只作出招 8／2，小鍵盤 1／2 在按下當幀經共用 `SubmitCommand` 出 X／Y。按鍵邊緣由角色自行偵測，與 Controller／角色 Tick 先後無關。
+- 2P 每幀以 1P 的地面移動參數（MaxWalkSpeed、MaxAcceleration、BrakingDecelerationWalking、GroundFriction）覆寫自己的移動元件，走路速度與 1P 相同；CPU 藍圖原本的 AI 速度不變，只影響本局。
+- 防禦改用 1P 的 `EvaluateBackwardGuardEligibility()`（地面、可防禦狀態、方向 4），來源 `PlayerBackward`；CPU 防禦覆寫與 AI 防禦週期不使用。
+- `AFightingPlayerController` 加入移除方向鍵的執行期 IMC 副本，1P 只剩 WASD 與手把；`IMC_Combat` 資產不變。
+- Battle HUD 回合結果顯示 1P／2P WINS、終局 1P／2P WIN；結果 Log 勝方為 `2P`。勝負資料仍是 Player／Cpu 身分。
+
+限制：1P 專屬的地面推擠沒有移植到 2P，2P 走向 1P 時只會被碰撞擋住。
+
 ## 教師回合展示與唯讀資訊
 
 非 Shipping 提供 `tnda.Debug.RoundScenario player_ko|cpu_ko|double_ko|timeover_draw|player_timeover_win|cpu_timeover_win|ko_at_timeout|reset`。三種 KO 只在有效配對、Controller、共用相機及 Fight 受理，設置低血量、安全站位後經正式 6X 動畫、Hitbox、命中與幀末結算產生結果。`double_ko` 同幀送雙方攻擊；未取得實際雙 KO 就回報失敗，不補造結果。`reset` 呼叫正式 `RequestRoundReset()`，整場未結束的正常四階段可受理；整場終局、錯誤初始化與同批重複請求拒絕。

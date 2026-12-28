@@ -712,6 +712,27 @@ void AFightingPlayerController::UpdateRoundTeachingDebug()
 }
 #endif
 
+UInputMappingContext* AFightingPlayerController::MakeVersusMappingContext(UInputMappingContext* Source)
+{
+	if (!IsValid(Source)) { return Source; }
+	// 以本 Controller 為 Outer 複製，生命週期跟著本局；不寫回資產，也不影響其他 World。
+	UInputMappingContext* Copy = DuplicateObject<UInputMappingContext>(Source, this);
+	const FKey ArrowKeys[] = {EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right};
+	// 先收集再移除，避免邊走訪邊修改同一份 Mapping 陣列。
+	TArray<TPair<const UInputAction*, FKey>> Removals;
+	for (const FEnhancedActionKeyMapping& Mapping : Copy->GetMappings())
+	{
+		for (const FKey& Key : ArrowKeys)
+		{
+			if (Mapping.Key == Key) { Removals.Emplace(Mapping.Action, Key); }
+		}
+	}
+	for (const TPair<const UInputAction*, FKey>& Removal : Removals) { Copy->UnmapKey(Removal.Key, Removal.Value); }
+	UE_LOG(LogTndaFighter, Log, TEXT("Versus input: removed %d arrow-key mappings from %s for 1P"), Removals.Num(), *GetNameSafe(Source));
+	VersusMappingContexts.Add(Copy);
+	return Copy;
+}
+
 void AFightingPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -726,9 +747,13 @@ void AFightingPlayerController::SetupInputComponent()
 		// 所有預設 Context 使用相同優先權；衝突規則交由各 Mapping Context 的設定處理。
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{
+			// 雙人對戰時方向鍵讓給 2P：加入執行期複製的 Context 並移除方向鍵，不修改 IMC_Combat 資產本身，
+			// 所以單人與挑戰模式（新的 stage1 World、新的 Controller）仍使用原 Context，1P 可用方向鍵。
+			const AFightingGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
+			const bool bVersus = Mode && Mode->IsVersusMatch();
 			for (UInputMappingContext* CurrentContext : DefaultMappingContexts)
 			{
-				Subsystem->AddMappingContext(CurrentContext, 0);
+				Subsystem->AddMappingContext(bVersus ? MakeVersusMappingContext(CurrentContext) : CurrentContext, 0);
 			}
 		}
 	}

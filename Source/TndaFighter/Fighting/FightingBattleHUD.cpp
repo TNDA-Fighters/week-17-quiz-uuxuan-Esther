@@ -1,6 +1,8 @@
 // Copyright © 2026 USERJOY Technology Co., Ltd.All Rights Reserved.
 
 #include "FightingBattleHUD.h"
+#include "FightingGameMode.h"
+#include "Engine/World.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/Border.h"
@@ -264,16 +266,19 @@ void UFightingBattleHUD::ShowState(const FFightingHUDState& Snapshot)
 			? FString::Printf(TEXT("%02d″%02d"), Snapshot.Centiseconds / 100, Snapshot.Centiseconds % 100) : TEXT("--″--")));
 	}
 	FString Prompt;
+	// 雙人對戰時以 1P／2P 稱呼雙方；勝負資料本身仍是 Player／Cpu 身分，只換顯示文字。
+	const AFightingGameMode* HudMode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
+	const bool bVersusText = HudMode && HudMode->IsVersusMatch();
 	switch (Snapshot.Prompt)
 	{
 	case EFightingHUDPrompt::Round: Prompt = FString::Printf(TEXT("ROUND #%d"), Snapshot.MatchState.DisplayRound); break;
 	case EFightingHUDPrompt::Ready: Prompt = TEXT("READY"); break;
 	case EFightingHUDPrompt::Fight: Prompt = TEXT("FIGHT"); break;
-	case EFightingHUDPrompt::PlayerWins: Prompt = TEXT("PLAYER WINS"); break;
-	case EFightingHUDPrompt::CpuWins: Prompt = TEXT("CPU WINS"); break;
+	case EFightingHUDPrompt::PlayerWins: Prompt = bVersusText ? TEXT("1P WINS") : TEXT("PLAYER WINS"); break;
+	case EFightingHUDPrompt::CpuWins: Prompt = bVersusText ? TEXT("2P WINS") : TEXT("CPU WINS"); break;
 	case EFightingHUDPrompt::Draw: Prompt = TEXT("DRAW"); break;
-	case EFightingHUDPrompt::YouWin: Prompt = TEXT("YOU WIN"); break;
-	case EFightingHUDPrompt::YouLose: Prompt = TEXT("YOU LOSE"); break;
+	case EFightingHUDPrompt::YouWin: Prompt = bVersusText ? TEXT("1P WIN") : TEXT("YOU WIN"); break;
+	case EFightingHUDPrompt::YouLose: Prompt = bVersusText ? TEXT("2P WIN") : TEXT("YOU LOSE"); break;
 	default: break;
 	}
 	if (PromptText) { PromptText->SetText(FText::FromString(Prompt)); }

@@ -3,6 +3,7 @@
 #include "FightingCpuController.h"
 #include "Components/StateTreeAIComponent.h"
 #include "FightingCpuCharacter.h"
+#include "FightingGameMode.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -133,6 +134,8 @@ FName AFightingCpuController::GetAIControlBlockReason() const
 	if (!bReady) { return TEXT("NotReady"); }
 	// 回合暫停保留啟用意圖；ReleaseAIControl 的非取消路徑讓勝方本招自然收尾。
 	if (!Cpu->IsRoundFight()) { return TEXT("RoundInactive"); }
+	// 雙人對戰由 2P 鍵盤操作；放在 ManualOff 之前，任何 CPUAI 指令都無法在雙人模式重新接管。
+	if (Cpu->IsVersusControlled()) { return TEXT("Versus"); }
 	if (!bAIEnabled) { return TEXT("ManualOff"); }
 	return Cpu->IsTestMovementEnabled() ? FName(TEXT("TestMovement")) : NAME_None;
 }

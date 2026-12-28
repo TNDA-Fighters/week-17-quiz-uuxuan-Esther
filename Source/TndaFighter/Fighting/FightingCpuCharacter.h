@@ -84,6 +84,13 @@ public:
 
 	/** GameMode 完成配對、定位及畫面初始化後通知；不以落地為就緒條件。 */
 	void NotifyMatchReady() { bMatchReady = true; }
+	/**
+	 * 雙人對戰（主選單〈雙人對戰〉）時為 true：本角色改由 2P 鍵盤操作，正式 AI 與防禦覆寫都不使用。
+	 * 每次查詢都讀目前 World 的戰鬥 GameMode；單人、挑戰與直接開 stage1 一律為 false。
+	 */
+	bool IsVersusControlled() const;
+	/** 2P 目前按住的相對方向（6／4／Neutral）；只在雙人模式由 Tick 更新，供防禦判定與除錯使用。 */
+	ERelativeDirection GetVersusRelativeDirection() const { return VersusRelativeDirection; }
 	/** 正式開場就緒訊號；Possess 不會自行設定它。 */
 	bool IsMatchReady() const { return bMatchReady; }
 	/** 測試模式獨占移動時為 true；StateTree 與角色 Tick 共用此判定。 */
@@ -219,6 +226,17 @@ protected:
 private:
 	/** 使用共同正常地面資格，只有測試模式取得控制時提供相對移動。 */
 	void UpdateTestMovement();
+	/**
+	 * 雙人模式的 2P 輸入：每幀讀本機 1P Controller 的鍵盤狀態（← → ↑ ↓、小鍵盤 1／2），
+	 * 依 1P 相同規則移動、分類 6／4、在按下當幀經共用 SubmitCommand 出 X／Y。
+	 * 非 Fight 時只更新按住狀態並清方向，避免回合間按住的鍵在下一回合誤觸發。
+	 */
+	void UpdateVersusInput();
+	/** 2P 相對方向快照；防禦判定在命中當下讀取（最多晚一幀，與 Tick 順序無關）。 */
+	ERelativeDirection VersusRelativeDirection = ERelativeDirection::Neutral;
+	/** 上一幀小鍵盤 1／2 是否按住；自行做邊緣偵測，不依賴 Controller 與角色的 Tick 先後。 */
+	bool bVersusAttackXHeld = false;
+	bool bVersusAttackYHeld = false;
 	/** 只由正式 GameMode 開場通知設定，不跨 Pawn 或 World 保存。 */
 	bool bMatchReady = false;
 	/** 暫時速度覆寫的保存值；沒有 AI 移動時不持有，避免污染快／慢測試基準。 */

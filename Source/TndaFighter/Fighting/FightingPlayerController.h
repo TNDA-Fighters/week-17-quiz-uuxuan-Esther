@@ -67,6 +67,11 @@ protected:
 
 	/** 將預設 Mapping Context 掛到本機 LocalPlayer 的 Enhanced Input Subsystem。 */
 	virtual void SetupInputComponent() override;
+	/** 雙人對戰用：回傳移除 ↑ ↓ ← → 的執行期 Context 副本（方向鍵改由 2P 使用）；來源無效時原樣回傳。 */
+	UInputMappingContext* MakeVersusMappingContext(UInputMappingContext* Source);
+	/** 執行期副本的 GC 持有者；只存在本 Controller（本局）期間。 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UInputMappingContext>> VersusMappingContexts;
 
 	/** 開始時掛載正式 HUD；配對未完成由 GameMode 補接。非 Shipping 教學結果另由 Tick 補接。 */
 	virtual void BeginPlay() override;

@@ -101,7 +101,7 @@
 | 5 | `docs: timed-hp-battle plan 與 spec`（15dd05e） | 第 3 張的需求與規格 |
 | 6 | `feat: timed-hp-battle 挑戰3 限時血量戰`（6ec0c47） | 命中回血、出界平手、勝利姿勢、自動測試、文件、spec 修訂 |
 | 7 | `docs: fast-timer-half-hp plan 與 spec`（c2930dc） | 第 4 張的需求與規格 |
-| 8 | （待填）`feat: fast-timer-half-hp 挑戰1 倒數加倍・半血開局` | 有效時限、半血開局、揭幕時套用、HUD 立即同步、文件 |
+| 8 | `feat: fast-timer-half-hp 挑戰1 倒數加倍・半血開局`（b335ad4） | 有效時限、半血開局、揭幕時套用、HUD 立即同步、文件 |
 
 ## 驗收項目
 

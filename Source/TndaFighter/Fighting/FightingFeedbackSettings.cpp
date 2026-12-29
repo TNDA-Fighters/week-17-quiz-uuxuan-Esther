@@ -76,7 +76,8 @@ FFightingBgmSelection UFightingFeedbackSettings::ResolveBgmCue(EFightingBgmCue C
 {
 	FFightingBgmSelection Selection;
 	Selection.Sound = Cue == EFightingBgmCue::Stage ? StageBgm
-		: Cue == EFightingBgmCue::Win ? WinBgm : LoseBgm;
+		: Cue == EFightingBgmCue::Win ? WinBgm
+		: Cue == EFightingBgmCue::Crisis ? CrisisBgm : LoseBgm;
 	if (GetGameFlowFaultMode() == 7)
 	{
 		Selection.Sound = nullptr;

@@ -141,6 +141,8 @@ public:
 	 */
 	static FFightingRoundResult ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge,
 		int32 PlayerDamage = 0, int32 CpuDamage = 0);
+	/** 純規則（crisis-bgm）：生命值上限大於 0 且目前生命值 ≤ 上限 × Ratio 時應播危機音樂。 */
+	static bool ShouldPlayCrisisBgm(int32 CurrentHealth, int32 MaxHealth, float Ratio);
 #if !UE_BUILD_SHIPPING
 	/** 開發情境只縮短同一有效 Fight 的期限，允許 0 供同幀競合；無效值、跨局或延長要求失敗且不改輸出。成功保存原期限供取消還原，不暴露 Blueprint 寫入入口。 */
 	bool SetScenarioRoundTime(int32 ExpectedRound, double RemainingSeconds, double& PreviousDeadline);
@@ -237,6 +239,10 @@ private:
 	void TransitionBgm(const FFightingBgmSelection& Selection, FName AssetName);
 	/** 正式時機只發一次同步 Blueprint 選材事件，不允許舊回呼補播。 */
 	void PublishBgmCue(EFightingBgmCue Cue);
+	/** 每幀在 Fight 期間檢查 1P 生命值，跨過 CrisisHealthRatio 時在 Stage 與 Crisis 之間切換（crisis-bgm）。 */
+	void UpdateCrisisBgm();
+	/** 目前是否已切到危機音樂；發布 Stage／Win／Lose 時清除。 */
+	bool bCrisisBgmActive = false;
 	/** 整場重設時淡出目前勝敗音樂，下一場 ROUND 開始時新建場地音軌。 */
 	void FadeOutBgm();
 	/** 只依當前正式開場提示或唯一結果發布一次語音。 */
@@ -323,6 +329,9 @@ private:
 	/** 限時血量戰的回滿時間（秒）；可在 BP_FightingGameMode Class Defaults 調整手感，預設 1 秒。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Challenge", meta = (ClampMin = "0.1", Units = "s"))
 	float ChallengeRefillSeconds = 1.0f;
+	/** 1P 生命值 ≤ 上限 × 此比例時切成危機音樂（crisis-bgm）；可在 BP_FightingGameMode Class Defaults 調整，預設 20%。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Fighting Match|Feedback", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float CrisisHealthRatio = 0.2f;
 	/** 挑戰 3「限時血量戰」每回合的時限（秒）；可在 BP_FightingGameMode Class Defaults 調整，預設 30 秒。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Challenge", meta = (ClampMin = "1.0", Units = "s"))
 	double TimedHpRoundSeconds = 30.0;

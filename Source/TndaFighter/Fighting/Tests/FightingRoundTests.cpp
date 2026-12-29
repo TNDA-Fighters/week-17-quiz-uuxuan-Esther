@@ -154,4 +154,22 @@ bool FFightingChallengeRulesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFightingCrisisBgmRuleTest,
+	"TndaFighter.Fighting.Round.CrisisBgm", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** 殘血危機 BGM 的門檻純規則（crisis-bgm）：HP ≤ 上限 × 比例才觸發，上限無效時不觸發。 */
+bool FFightingCrisisBgmRuleTest::RunTest(const FString& Parameters)
+{
+	TestFalse(TEXT("滿血不觸發"), AFightingGameMode::ShouldPlayCrisisBgm(100, 100, 0.2f));
+	TestFalse(TEXT("21/100 不觸發"), AFightingGameMode::ShouldPlayCrisisBgm(21, 100, 0.2f));
+	TestTrue(TEXT("20/100 恰好觸發"), AFightingGameMode::ShouldPlayCrisisBgm(20, 100, 0.2f));
+	TestTrue(TEXT("0/100 觸發"), AFightingGameMode::ShouldPlayCrisisBgm(0, 100, 0.2f));
+	TestFalse(TEXT("挑戰 1 半血開局 50/100 不觸發"), AFightingGameMode::ShouldPlayCrisisBgm(50, 100, 0.2f));
+	TestTrue(TEXT("上限 50 時 10 恰好觸發"), AFightingGameMode::ShouldPlayCrisisBgm(10, 50, 0.2f));
+	TestFalse(TEXT("上限 0 不觸發"), AFightingGameMode::ShouldPlayCrisisBgm(0, 0, 0.2f));
+	TestFalse(TEXT("比例 0 只有 0 HP 以下觸發"), AFightingGameMode::ShouldPlayCrisisBgm(1, 100, 0.0f));
+	TestTrue(TEXT("比例超過 1 夾成 1"), AFightingGameMode::ShouldPlayCrisisBgm(100, 100, 2.0f));
+	return true;
+}
+
 #endif

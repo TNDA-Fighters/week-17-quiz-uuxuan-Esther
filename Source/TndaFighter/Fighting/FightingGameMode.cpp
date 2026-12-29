@@ -313,6 +313,7 @@ void AFightingGameMode::SetRoundState(EFightingRoundState State)
 void AFightingGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateCrisisBgm();
 	if (!bStartupFailed)
 	{
 		if (UTndaGameFlowSubsystem* Flow = GetGameInstance()->GetSubsystem<UTndaGameFlowSubsystem>())
@@ -575,8 +576,29 @@ bool AFightingGameMode::SubmitResolvedRound(int32 ExpectedRound, AFightingCharac
 	return true;
 }
 
+bool AFightingGameMode::ShouldPlayCrisisBgm(int32 CurrentHealth, int32 MaxHealth, float Ratio)
+{
+	return MaxHealth > 0 && static_cast<float>(CurrentHealth) <= static_cast<float>(MaxHealth) * FMath::Clamp(Ratio, 0.0f, 1.0f);
+}
+
+void AFightingGameMode::UpdateCrisisBgm()
+{
+	// 只在回合進行中、整場未結束時判斷；RoundOver 期間維持目前音樂，避免結算時來回切換。下一回合 Ready 會發 Stage 自然切回。
+	if (!bEnableBgm || !IsRoundFight() || MatchState.bFinished || !HasValidRoundParticipants()) { return; }
+	const UFightingHealthComponent* PlayerHealth = RoundPlayer->GetHealthComponent();
+	if (!IsValid(PlayerHealth)) { return; }
+	const bool bCrisis = ShouldPlayCrisisBgm(PlayerHealth->CurrentHealth, PlayerHealth->MaxHealth, CrisisHealthRatio);
+	if (bCrisis == bCrisisBgmActive) { return; }
+	UE_LOG(LogTndaFighter, Log, TEXT("Crisis BGM: %s player_hp=%d/%d ratio=%.2f"),
+		bCrisis ? TEXT("on") : TEXT("off"), PlayerHealth->CurrentHealth, PlayerHealth->MaxHealth, CrisisHealthRatio);
+	// PublishBgmCue 會依 Cue 設定旗標；這裡只決定要切去哪一首。
+	PublishBgmCue(bCrisis ? EFightingBgmCue::Crisis : EFightingBgmCue::Stage);
+}
+
 void AFightingGameMode::PublishBgmCue(EFightingBgmCue Cue)
 {
+	// Stage／Win／Lose 都代表離開危機音樂；只有 Crisis 會設定旗標（crisis-bgm）。
+	bCrisisBgmActive = Cue == EFightingBgmCue::Crisis;
 	if (!bEnableBgm) { return; }
 	bBgmSelectionPending = true;
 	PendingBgmMatch = MatchState.Match;
@@ -591,7 +613,8 @@ void AFightingGameMode::PlayBgmCue(EFightingBgmCue Cue, int32 MatchSerial, const
 		|| MatchSerial != PendingBgmMatch || Cue != PendingBgmCue) { return; }
 	bBgmSelectionPending = false;
 	TransitionBgm(Selection, Cue == EFightingBgmCue::Stage ? TEXT("StageBgm")
-		: Cue == EFightingBgmCue::Win ? TEXT("WinBgm") : TEXT("LoseBgm"));
+		: Cue == EFightingBgmCue::Win ? TEXT("WinBgm")
+		: Cue == EFightingBgmCue::Crisis ? TEXT("CrisisBgm") : TEXT("LoseBgm"));
 }
 
 void AFightingGameMode::SetBgmEnabled(bool bEnabled)

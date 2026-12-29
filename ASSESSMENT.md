@@ -12,7 +12,7 @@
 | --- | ---: | --- | --- |
 | 收招時可設定是否瞬間轉向對手 | 5 | 完成 | `face-opponent` |
 | 出招時一定要面對對手 | 5 | 完成 | `face-opponent` |
-| 殘血危機 BGM | 5 | 未完成 | — |
+| 殘血危機 BGM | 5 | 完成 | `crisis-bgm` |
 | HealthBar 受擊震動與低血量警示 | 5 | 未完成 | — |
 | 連段傷害遞減與破招獎勵 | 5 | 完成 | `combo-scaling-counter` |
 | 命中推拉與鏡頭震動 | 5 | 完成 | `hit-push-shake` |
@@ -118,6 +118,15 @@
 - **沒有移植的部分**：Week 12 為展示「破招才成立的真連段」擴充了 `tnda.Debug.FrameScenario H1／H2`，但 week-17 的情境系統已改版（A～F 的內容不同），直接搬會衝突，所以改成手動打連段並看 Log 與頭頂標籤驗收。
 - **測試**：移植 `TndaFighter.Fighting.Combat.ComboRule.*` 純規則測試。
 
+### 11. 殘血危機 BGM（`crisis-bgm`）
+
+- **來源**：Week 16 課堂實作；測驗頁沒有寫細節，規則由我決定。測驗專案的 BGM 只有場地／勝利／失敗三種時機，沒有殘血音樂。
+- **規則**：**1P** 的 HP ≤ 上限的 **20%** 時，場地曲淡出、危機曲淡入；回到 20% 以上（挑戰 3 回血）或下一回合開始時切回場地曲。只看 1P，是因為危機感是給玩家自己的提示；CPU／2P 殘血不切換。門檻做成 `BP_FightingGameMode` 可調的 `CrisisHealthRatio`。
+- **不干擾既有流程**：回合結算畫面期間不切換，避免結算時來回換曲；整場結束照常播勝利／失敗曲；挑戰 1 的 1P 半血開局（50%）不到門檻，開場不會就是危機曲。
+- **做法**：沿用教材的 BGM 架構——GameMode 發布時機 → Blueprint 從共用 DA 選曲 → GameInstance 子系統淡入淡出。新增 `Crisis` 時機與 DA 的 `CrisisBgm` 欄位，GameMode 每幀判斷 1P 是否跨過門檻；用 unreal-mcp 讀過 `BP_FightingGameMode.ReceiveBgmCue`，確認它把時機原樣交給 DA 選曲，所以藍圖不需修改。
+- **素材**：我另選了一首新曲，依專案慣例放在 `RawContent/bgm/bgm_crisis.ogg`，以 unreal-mcp 匯入為循環 SoundWave（`/Game/Fighting/Audio/bgm_crisis`），並在 `DA_FightingFeedback` 指定、讀回確認。
+- **測試**：`TndaFighter.Fighting.Round.CrisisBgm` 驗證門檻（20/100 觸發、21/100 與 50/100 不觸發、上限 0 不觸發）。
+
 ## 實作過程
 
 ### 對 AI 的主要要求
@@ -143,6 +152,7 @@
 - `timed-hp-damage-score`：`ChallengeRules` 綠燈；挑戰 3 計時 30 秒、血條下方顯示 DAMAGE，其他模式時限不變且不顯示；命中後數字增加（Log `Damage score`），對手 HP 為 0 時打中也增加，格擋不增加；時間到傷害多者勝（Log `player_damage=` `cpu_damage=`）；出界平手；下一回合歸 0；一般單人／雙人時間到仍比 HP。
 - `hit-push-shake`：自動測試 `TndaFighter.DataTable`、`Fighting.Camera`、`CommandLink` 通過；輕擊、第二攻擊把對手推遠約 30 cm（Log `push=-30`），右腳踢頭拉近約 20 cm；牆邊停住不穿牆；命中與格擋時鏡頭短暫左右震動後回到原構圖，揮空不震；X 三段與越頂接踢擊照常；挑戰 2 鐵壁不扣血但被推退；雙人、挑戰 1、挑戰 3 回歸正常。
 - `combo-scaling-counter`：自動測試 `Fighting.Combat`（含 ComboRule）、`CommandLink` 通過；X 三段倍率 1.00／0.90／0.80、扣 10／18／8，`Combo end … hits=3` 後下一擊回到 `combo_hit=1`，被擋與揮空不計；破招 X 扣 12、硬直 33，CPU 頭頂出現「破招 COUNTER HIT」；確反與截擊顯示紅／青標籤且 `counter_bonus=1.00`；PIE 中把 Step 改 0.3 後第 2、3 擊變 14、4，改回後 `DefaultGame.ini` 無殘留；挑戰 2 CPU 不扣血、挑戰 3 DAMAGE 依序 +10／+18／+8；雙人模式標籤顯示在被打中的一方。
+- `crisis-bgm`：`Round.CrisisBgm`、`ChallengeRules` 通過；1P 被打到 ≤20 HP 切危機曲（Log `Crisis BGM: on`、`role=CrisisBgm`），下一回合切回場地曲，挑戰 3 回血超過 20% 切回（`Crisis BGM: off`），CPU 殘血不切換，危機曲中打完整場照常播勝敗曲，挑戰 1 開場不是危機曲。
 
 ### 遇到的問題與解法
 
@@ -156,7 +166,7 @@
 - **越頂落地壓到對手時卡一下再跳開**：教材原本的落地瞬移分開造成；改為空中預判落點（設計決定 7）。
 - **新增 CSV 欄位後 `DamageLookup` 測試失敗**：測試檔內建 Command CSV 範例仍是 12 欄，匯入失敗造成連鎖錯誤；第一次只補了 7 個檔、漏了 `TndaDamageTests.cpp`，補上後通過，並搜尋整個 Source 確認沒有遺漏。
 - **需要 PIE 的自動測試逾時**：`CommandLink.Handoff` 等測試要求 Editor 開著 stage1，在 entry 關卡執行會停在主選單而逾時；改開 stage1 重跑即正常。
-- **`Round.Preparation` 的 `delayed-landing` 失敗**：這個測試把角色抬高 7 公尺，要求落地前不能進入 READY。比對各張工單的改動都沒有影響落地與 READY 判定，推測是教材原本在 UE 5.8 的時序問題；待以預習專案執行同一測試確認。
+- **教材的 `Round.Preparation` PIE 測試失敗（已確認為教材原本的問題）**：在測驗專案只跑 `TndaFighter.Fighting.Round.Preparation`，11 個子案例失敗——每個案例都報「延後落地未立即 READY」（測試在 PIE 開始時把角色抬高再等落地，但 Week 17 起直接開 stage1 會先等資源準備好才生成角色，測試抬不到角色）、`timeout`／`duration-*` 等不到預期錯誤而逾時，`result-idempotence`、`reset-stale` 的右腳踢頭沒有命中。為了判斷是不是我的修改造成的，我在**沒有測驗修改的預習專案**跑同一個測試，**結果完全相同**，因此判定是教材在 Week 17 原本就有的測試問題，不是測驗工單造成；其餘自動測試（含各工單新增的測試）都通過。
 - **挑戰 1 文字超出按鈕**：中文 28 號字約 37 像素寬，12 個字加按鈕內距超過 420 的選單寬度；把選單寬度改為 540，維持所有按鈕字級一致。
 
 ### Commit 對照
@@ -182,7 +192,9 @@
 | 17 | `docs: hit-push-shake plan 與 spec`（81cb278） | 命中推拉與鏡頭震動的需求與規格 |
 | 18 | `feat: hit-push-shake 命中推拉與鏡頭震動`（a3596b9） | Damage 表 HitPushX、平滑推拉、鏡頭震動、DT_Damage 重新匯入、測試、文件 |
 | 19 | `docs: combo-scaling-counter plan 與 spec`（6871a75） | 連段遞減與破招獎勵的需求與規格 |
-| 20 | （待填）`feat: combo-scaling-counter 連段遞減與破招獎勵` | 參數設定類別與 ini、連段計數與遞減、破招加成、頭頂分類標籤（含 WBP_BattleHUD）、測試、文件 |
+| 20 | `feat: combo-scaling-counter 連段遞減與破招獎勵`（ba3e204） | 參數設定類別與 ini、連段計數與遞減、破招加成、頭頂分類標籤（含 WBP_BattleHUD）、測試、文件 |
+| 21 | `docs: crisis-bgm plan 與 spec`（62e5fa7） | 殘血危機 BGM 的需求與規格 |
+| 22 | （待填）`feat: crisis-bgm 殘血危機 BGM` | Crisis 時機與 DA 欄位、GameMode 監看 1P 血量、危機曲素材匯入、測試、文件 |
 
 ## 驗收項目
 
@@ -200,4 +212,5 @@
 | 越頂預判落點（手感改善） | 通過 | 貼近／中距離越頂不再卡頓跳開；遠距離、接招、牆邊、挑戰 2 出場均正常。 |
 | 命中推拉與鏡頭震動 | 通過 | 輕擊／第二攻擊推遠、踢擊拉近，0.15 秒平順完成、牆邊停住；命中與格擋都震動、揮空不震；連段與各模式正常。 |
 | 連段遞減與破招獎勵 | 通過 | 三段連段 10／18／8、連段重設、破招 12 傷害＋33 幀硬直、截擊／確反不加成、頭頂三種標籤、參數 PIE 中即時生效、挑戰模式計分正確。 |
+| 殘血危機 BGM | 通過 | 1P ≤20% 切危機曲、下一回合／回血切回、CPU 殘血不切換、勝敗曲照常、挑戰 1 開場不觸發。 |
 | 同一次 Standalone Game 完成全部流程 | 未測試 | 最後一張工單統一驗收。 |

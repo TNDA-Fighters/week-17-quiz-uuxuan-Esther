@@ -103,7 +103,9 @@ enum class EFightingBgmCue : uint8
 	/** 玩家取得第二勝後的勝利循環音樂。 */
 	Win,
 	/** CPU 取得第二勝後的失敗循環音樂。 */
-	Lose
+	Lose,
+	/** 1P 殘血（HP ≤ GameMode 的 CrisisHealthRatio）時的危機循環音樂；回到門檻以上或下一回合切回 Stage（crisis-bgm）。 */
+	Crisis
 };
 
 /** GameMode 已核定的當下播報用途；結果只會選一種。 */
@@ -263,6 +265,9 @@ public:
 	/** CPU 取得第二勝時交叉淡化至此 2D 循環音樂。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feedback|BGM")
 	TObjectPtr<USoundBase> LoseBgm;
+	/** 1P 殘血時交叉淡化至此 2D 循環危機音樂；未設定時沿用既有的缺素材警告並略過（crisis-bgm）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feedback|BGM")
+	TObjectPtr<USoundBase> CrisisBgm;
 	/** 整場切換與 Match Reset 淡化的真實秒數；預設一秒。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Feedback|BGM", meta = (ClampMin = "0.01"))
 	float BgmFadeSeconds = 1.0f;

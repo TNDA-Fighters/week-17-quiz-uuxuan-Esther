@@ -8,6 +8,11 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/CapsuleComponent.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "FightingCharacter.h"
+#include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
 namespace
@@ -224,6 +229,45 @@ void UFightingBattleHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 	const float WorldDeltaSeconds = World && !World->IsPaused() ? World->GetDeltaSeconds() : 0.0f;
 	AdvanceDamageBar(PlayerDamageBar, PlayerHealthState, WorldDeltaSeconds);
 	AdvanceDamageBar(CpuDamageBar, CpuHealthState, WorldDeltaSeconds);
+	// 命中分類頭頂標籤：擁有者 Pawn 是 1P，它的對手是 CPU（雙人模式為 2P）。
+	const AFightingCharacter* PlayerFighter = Cast<AFightingCharacter>(GetOwningPlayerPawn());
+	UpdateHitClassLabel(PlayerHitClassText, PlayerFighter);
+	UpdateHitClassLabel(CpuHitClassText, PlayerFighter ? PlayerFighter->GetOpponent() : nullptr);
+}
+
+void UFightingBattleHUD::UpdateHitClassLabel(UTextBlock* Label, const AFightingCharacter* Fighter) const
+{
+	if (!Label) { return; }
+	const UWorld* World = GetWorld();
+	APlayerController* Controller = GetOwningPlayer();
+	// 與 Debug 面板相同的資料與 1 秒顯示時間；分類在命中當下由攻擊方寫入受擊方（Week 11）。
+	constexpr double LabelSeconds = 1.0;
+	const EFightingHitClassification Classification = IsValid(Fighter) ? Fighter->LastReceivedHitClassification : EFightingHitClassification::None;
+	const double Age = IsValid(Fighter) && World ? World->GetTimeSeconds() - Fighter->LastReceivedHitClassificationTime : LabelSeconds + 1.0;
+	FVector2D ScreenPosition;
+	// Debug 標籤在頭頂上方 30 cm；這裡再高 30 cm，兩者同時開也不會疊在一起。
+	const bool bVisible = Classification != EFightingHitClassification::None && Fighter->LastReceivedHitClassificationTime >= 0.0
+		&& Age <= LabelSeconds && Controller
+		&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Controller,
+			Fighter->GetActorLocation() + FVector(0.0, 0.0, Fighter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 60.0),
+			ScreenPosition, false);
+	if (!bVisible)
+	{
+		Label->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	// 文字與顏色與 Debug 面板一致：破招橘、截擊青、確反紅。只有破招有傷害與硬直加成。
+	const TCHAR* Text = Classification == EFightingHitClassification::CounterHit ? TEXT("破招 COUNTER HIT")
+		: Classification == EFightingHitClassification::Interrupt ? TEXT("截擊 INTERRUPT") : TEXT("確反 PUNISH COUNTER");
+	const FLinearColor Color = Classification == EFightingHitClassification::CounterHit ? FLinearColor(1.0f, 0.6f, 0.1f)
+		: Classification == EFightingHitClassification::Interrupt ? FLinearColor(0.2f, 0.9f, 1.0f) : FLinearColor(1.0f, 0.2f, 0.2f);
+	Label->SetText(FText::FromString(Text));
+	Label->SetColorAndOpacity(FSlateColor(Color));
+	if (UCanvasPanelSlot* LabelSlot = Cast<UCanvasPanelSlot>(Label->Slot))
+	{
+		LabelSlot->SetPosition(ScreenPosition);
+	}
+	Label->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void UFightingBattleHUD::AdvanceDamageBar(UProgressBar* Bar, FHealthBarAnimationState& State, float DeltaSeconds)

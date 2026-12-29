@@ -525,7 +525,16 @@ void AFightingCharacter::SetCombatState(ECombatState NewState, const TCHAR* Reas
 	// 以 Log 等級記錄，讓教學不必開 Verbose 就能在 Output Log 看到每次狀態轉移。
 	UE_LOG(LogTndaFighter, Log, TEXT("Combat state: actor=%s from=%s to=%s reason=%s"),
 		*GetName(), *UEnum::GetValueAsString(CombatState), *UEnum::GetValueAsString(NewState), Reason);
+	const ECombatState PreviousState = CombatState;
 	CombatState = NewState;
+	// 連段結束（combo-scaling-counter，Week 12 移植）：戰鬥狀態只在這裡寫入，恢復、防禦成功、擊倒統一在此判定。
+	// 擊倒那一擊本身已在 TryApplyHit 計入擊數並記錄，延後到這裡進入 KnockedOut 時才歸零。
+	if (ShouldEndCombo(PreviousState, NewState) && ReceivedComboHitCount > 0)
+	{
+		UE_LOG(LogTndaFighter, Log, TEXT("Combo end: target=%s hits=%d to=%s"),
+			*GetName(), ReceivedComboHitCount, *UEnum::GetValueAsString(NewState));
+		ReceivedComboHitCount = 0;
+	}
 }
 
 FFightingCameraShotRequest AFightingCharacter::GetActiveCameraShotRequest() const
@@ -854,6 +863,75 @@ EFightingHitClassification AFightingCharacter::ClassifyHit(bool bTargetAttacking
 	}
 }
 
+int32 AFightingCharacter::ResolveComboHitCount(bool bTargetInHitstun, int32 PreviousComboHitCount)
+{
+	// 上一擊的 Hitstun 尚未到期才算「連續被命中」；Neutral、Defending、Blockstun、Attacking 中被打都是新連段的第一擊。
+	return bTargetInHitstun && PreviousComboHitCount > 0 ? PreviousComboHitCount + 1 : 1;
+}
+
+bool AFightingCharacter::ShouldEndCombo(ECombatState FromState, ECombatState ToState)
+{
+	// Hitstun → Hitstun 由 SetCombatState 的同狀態早退擋掉，不會走到這裡；其餘離開 Hitstun 的轉移都代表連段結束。
+	return FromState == ECombatState::Hitstun && ToState != ECombatState::Hitstun;
+}
+
+float AFightingCharacter::ResolveComboScale(int32 ComboHit, float Step, float Floor)
+{
+	// 第一擊（或不在連段中）一律全額，不受 Floor 影響；即使企劃把 Floor 設成大於 1 也不會放大第一擊。
+	if (ComboHit <= 1)
+	{
+		return 1.0f;
+	}
+	// Project Settings 有 Clamp，但 ini 可被手改；這裡再夾一次，保證倍率只會在 [0, 1] 之間遞減。
+	const float SafeStep = FMath::Clamp(Step, 0.0f, 1.0f);
+	const float SafeFloor = FMath::Clamp(Floor, 0.0f, 1.0f);
+	return FMath::Clamp(1.0f - SafeStep * static_cast<float>(ComboHit - 1), SafeFloor, 1.0f);
+}
+
+int32 AFightingCharacter::ResolveScaledDamage(int32 RawDamage, float Multiplier, EFightingDamageRounding Rounding)
+{
+	// Damage 表填 0 是「命中但不扣血」的設計意圖，不能被「至少扣 1」改寫；負值由 Reader 擋下，這裡保守視為 0。
+	if (RawDamage <= 0)
+	{
+		return 0;
+	}
+	const float Scaled = static_cast<float>(RawDamage) * FMath::Max(Multiplier, 0.0f);
+	// 倍率多半是 0.1 的倍數，float 無法精確表示；容差讓 18.0000005 不會被 Ceil 進位成 19、17.9999995 不會被 Floor 捨成 17。
+	constexpr float RoundingTolerance = 1.0e-4f;
+	int32 Result = 0;
+	switch (Rounding)
+	{
+	case EFightingDamageRounding::Floor:
+		Result = FMath::FloorToInt(Scaled + RoundingTolerance);
+		break;
+	case EFightingDamageRounding::Ceil:
+		Result = FMath::CeilToInt(Scaled - RoundingTolerance);
+		break;
+	case EFightingDamageRounding::Round:
+	default:
+		Result = FMath::RoundToInt(Scaled);
+		break;
+	}
+	// 作業規格：每擊至少扣 1，避免長連段後段變成完全無傷害。
+	return FMath::Max(Result, 1);
+}
+
+float AFightingCharacter::ResolveCounterHitDamageMultiplier(EFightingHitClassification Classification, float CounterHitMultiplier)
+{
+	// 作業規格：只有破招有傷害加成；截擊與確反只顯示標籤、維持原結果。加成不允許小於 1，避免 ini 手改成「破招反而變弱」。
+	return Classification == EFightingHitClassification::CounterHit ? FMath::Max(CounterHitMultiplier, 1.0f) : 1.0f;
+}
+
+int32 AFightingCharacter::ResolveHitstunFrames(int32 BaseHitstun, EFightingHitClassification Classification, int32 BonusFrames)
+{
+	// Hitstun 0 是資料表「只扣血不硬直」的設計意圖（EvaluateHitOutcome 的 DamageOnly），破招加成不改寫這個結果。
+	if (BaseHitstun <= 0 || Classification != EFightingHitClassification::CounterHit)
+	{
+		return BaseHitstun;
+	}
+	return BaseHitstun + FMath::Max(BonusFrames, 0);
+}
+
 bool AFightingCharacter::ResolveFrameAdvantage(bool bAttackerActionable, bool bDefenderActionable, float AttackerRemainingSeconds, float DefenderRemainingSeconds, int32& OutFrames)
 {
 	OutFrames = 0;
@@ -890,11 +968,11 @@ float AFightingCharacter::GetAttackRemainingSeconds() const
 	return Rate > UE_KINDA_SMALL_NUMBER ? FMath::Max(CurrentAttack.Montage->GetPlayLength() - Instance->GetPosition(), 0.0f) / Rate : 0.0f;
 }
 
-void AFightingCharacter::RecordExchangeHit(AFightingCharacter* Target, bool bGuard)
+EFightingHitClassification AFightingCharacter::RecordExchangeHit(AFightingCharacter* Target, bool bGuard)
 {
 	if (!IsValid(Target))
 	{
-		return;
+		return EFightingHitClassification::None;
 	}
 	// 分類在套用硬直前計算：此刻受擊方仍是命中當下的攻擊階段。對方最近一次以攻擊方身分打到的是本角色，代表本角色剛從它的攻擊恢復。
 	const EFightingHitClassification Classification = ClassifyHit(Target->IsAttacking(), Target->AttackPhase, Target->RecentExchangeDefender.Get() == this);
@@ -913,6 +991,8 @@ void AFightingCharacter::RecordExchangeHit(AFightingCharacter* Target, bool bGua
 	bExchangeLastGuard = bGuard;
 	ExchangeLastCommandId = CurrentAttack.Id;
 	RecentExchangeDefender = Target;
+	// combo-scaling-counter：回傳本次分類，供 TryApplyHit 決定破招加成。
+	return Classification;
 }
 
 void AFightingCharacter::UpdateFrameAdvantage()
@@ -1806,7 +1886,8 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 	const EFightingDefenseSource DefenseSource = Target->EvaluateDefenseIntent();
 	const bool bDefenseHit = DefenseSource != EFightingDefenseSource::None;
 	// 命中分類與幀優勢交換在任何狀態改變前記錄，受擊方的攻擊階段仍是命中當下的值（Week 11）。
-	RecordExchangeHit(Target, bDefenseHit);
+	// 保留回傳的分類，供下方未被防禦的命中決定破招加成；防禦命中的受擊方不在出招中，分類必為 None（combo-scaling-counter）。
+	const EFightingHitClassification HitClassification = RecordExchangeHit(Target, bDefenseHit);
 	if (EvaluateHitOutcome(bDefenseHit, Damage.Hitstun, 1) == EHitOutcome::Guard)
 	{
 		Target->OnHitResolved(DefenseSource, 0);
@@ -1821,11 +1902,29 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 		PublishCombatFeedback(Candidate, Target, EFightingContactFeedbackKind::Block);
 		return true;
 	}
+	// 連段計數（combo-scaling-counter，Week 12 移植）：在 ApplyDamage／QueueStun 改變任何狀態之前，以受擊方命中當下是否仍在 Hitstun
+	// 判定延續或重新起算。硬直延後到同幀候選都結算後才套用，所以這裡讀到的一定是上一擊留下的狀態。
+	const int32 ComboHit = ResolveComboHitCount(Target->GetCombatState() == ECombatState::Hitstun, Target->ReceivedComboHitCount);
+	Target->ReceivedComboHitCount = ComboHit;
+	// 連段遞減與破招獎勵：參數每次命中時才從 Project Settings 的 CDO 讀取（不快取），PIE 中改值下一擊就生效。
+	// 兩個倍率相乘後只做一次小數處理，避免兩次進位誤差；Damage.Damage 維持 Damage 表原值。
+	const UFightingComboSettings* ComboSettings = UFightingComboSettings::Get();
+	const float ComboScale = ResolveComboScale(ComboHit, ComboSettings->ComboScalingStep, ComboSettings->ComboScalingFloor);
+	const float CounterHitMultiplier = ResolveCounterHitDamageMultiplier(HitClassification, ComboSettings->CounterHitDamageMultiplier);
+	const int32 HitstunFrames = ResolveHitstunFrames(Damage.Hitstun, HitClassification, ComboSettings->CounterHitBonusHitstunFrames);
+	const int32 ScaledDamage = ResolveScaledDamage(Damage.Damage, ComboScale * CounterHitMultiplier, ComboSettings->DamageRounding);
 	UFightingHealthComponent* TargetHealth = Target->GetHealthComponent();
-	// 挑戰 2「把鐵壁逼出場」由 GameMode 把 CPU 的扣血量改為 0；Hitstun 仍用原資料，受擊反應不變。
+	// 挑戰規則在連段遞減／破招之後套用：挑戰 2「把鐵壁逼出場」由 GameMode 把 CPU 的扣血量改為 0；硬直與受擊反應不變。
 	AFightingGameMode* DamageRuleMode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
-	const int32 RuledDamage = DamageRuleMode ? DamageRuleMode->ResolveChallengeDamage(Target, Damage.Damage) : Damage.Damage;
+	const int32 RuledDamage = DamageRuleMode ? DamageRuleMode->ResolveChallengeDamage(Target, ScaledDamage) : ScaledDamage;
 	const int32 Deducted = IsValid(TargetHealth) ? TargetHealth->ApplyDamage(RuledDamage) : 0;
+	// 可觀察性（Week 12 格式）：連段第幾擊、原始傷害、倍率與加成、實際扣血與硬直。final 為遞減／破招後的傷害，
+	// deducted 是 Health 實際扣掉的量（挑戰 2 為 0、生命值不足時被夾到剩餘 HP）；hitstun 與 base_hitstun 的差即破招硬直加成。
+	UE_LOG(LogTndaFighter, Log,
+		TEXT("ComboDamage: attacker=%s target=%s command=%d combo_hit=%d raw=%d combo_scale=%.2f class=%s counter_bonus=%.2f final=%d deducted=%d base_hitstun=%d hitstun=%d"),
+		*GetName(), *Target->GetName(), CurrentAttack.Id, ComboHit, Damage.Damage, ComboScale,
+		*StaticEnum<EFightingHitClassification>()->GetNameStringByValue(static_cast<int64>(HitClassification)),
+		CounterHitMultiplier, ScaledDamage, Deducted, Damage.Hitstun, HitstunFrames);
 	// 命中推拉（hit-push-shake）：一般命中都推，扣 0 也推（挑戰 2 鐵壁、挑戰 3 對方 HP 為 0 時仍會被打退）；
 	// HitPushX=0 也呼叫，讓新命中停止受擊者尚未完成的舊推拉。受擊者在離地軌跡（越頂）期間不推，避免與軌跡推進互相干擾。
 	if (!Target->IsAirborneArcActive()) { Target->InitHitPush(Damage.HitPushX, GetActorLocation()); }
@@ -1845,11 +1944,12 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 			HealthAfter = 1;
 		}
 	}
-	const EHitOutcome Outcome = EvaluateHitOutcome(false, Damage.Hitstun, HealthAfter);
+	const EHitOutcome Outcome = EvaluateHitOutcome(false, HitstunFrames, HealthAfter);
 	Target->OnHitResolved(EFightingDefenseSource::None, Deducted);
 	if (Outcome == EHitOutcome::Hitstun)
 	{
-		Target->QueueStun(ECombatState::Hitstun, Damage.Hitstun);
+		// 破招加成後的幀數直接決定硬直計時器，幀優勢與 Frame Bar 讀同一個計時器，因此會自動反映加成。
+		Target->QueueStun(ECombatState::Hitstun, HitstunFrames);
 	}
 	else if (Outcome == EHitOutcome::KnockedOut)
 	{
@@ -1860,7 +1960,7 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 	UE_LOG(LogTndaFighter, Log,
 		TEXT("Hit: attacker=%s command=%d damage_id=%d damage=%d deducted=%d target=%s hurtbox=%s remaining=%d montage_time=%.6f compensated=%d hitstun=%d outcome=%d push=%g"),
 		*GetName(), CurrentAttack.Id, CurrentAttack.DamageId, Damage.Damage, Deducted, *Target->GetName(), *HurtboxBone.ToString(),
-		IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 0, ContactMontageTime, bCompensated, Damage.Hitstun, static_cast<int32>(Outcome), Damage.HitPushX);
+		IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 0, ContactMontageTime, bCompensated, HitstunFrames, static_cast<int32>(Outcome), Damage.HitPushX);
 	PublishCombatFeedback(Candidate, Target, EFightingContactFeedbackKind::Hit);
 #if !UE_BUILD_SHIPPING
 	OnDebugHitResolved.Broadcast(this, Target, GFrameCounter);
@@ -2238,6 +2338,7 @@ void AFightingCharacter::ResetRoundCombat()
 	LastFrameAdvantage = FFightingFrameAdvantage();
 	LastReceivedHitClassification = EFightingHitClassification::None;
 	LastReceivedHitClassificationTime = -1.0;
+	ReceivedComboHitCount = 0;
 	LastResolvedReactionType = EFightingReactionType::None;
 	LastResolvedDefenseSource = EFightingDefenseSource::None;
 	LastHitHurtbox.Reset();

@@ -146,3 +146,7 @@ GameMode Class Defaults 的 `Round Duration Seconds` 預設 60 遊戲秒，每�
 - 出招時一定要面對對手：`StartAttack` 成功時（待機起手與連段交接）呼叫 `SnapFacingToOpponent()`，以當下雙方位置把 Yaw 直接轉向對手。原本只有越頂交接才瞬轉（ADR-0009），已併入這條規則。
 - 收招時可設定是否瞬間轉向對手：CommandTable 的 `FaceOpponentOnEnd` 在起招時保存為 `bFaceOpponentOnEndThisAttack`；`FinishAttack` 在 `ReleaseAttackPlayback` 清除本招資料前判斷，只有自然收招（非強制清理、非取消、未被受擊打斷）且設定為 TRUE 時瞬轉。關閉時回到一般地面狀態後仍依 `FacingInterpolationSpeed` 慢慢轉向，屬正常現象。
 - 兩者都記 Log `Facing snap: actor=… reason=AttackStart|AttackHandoff|AttackEnd yaw=… from=…`。
+
+## 連段遞減與破招獎勵（第十七週實作測驗）
+
+參數在 Project Settings > Game > Tnda Combo Tuning（`UFightingComboSettings`，保存在 `Config/DefaultGame.ini`）；規則、Log 與頭頂分類標籤見 [Combat 的連段傷害遞減與破招獎勵](Docs/Combat.md#連段傷害遞減與破招獎勵第十七週測驗)。

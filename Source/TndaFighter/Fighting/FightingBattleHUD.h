@@ -101,6 +101,12 @@ protected:
 	/** 挑戰 3：CPU（2P）血條下方的累計傷害；WBP 沒有此元件時不顯示。 */
 	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> CpuDamageScoreText;
+	/** 1P 被打中時的命中分類標籤（破招／截擊／確反），跟隨角色頭頂；WBP 沒有此元件時不顯示（combo-scaling-counter）。 */
+	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> PlayerHitClassText;
+	/** CPU（2P）被打中時的命中分類標籤，跟隨角色頭頂；WBP 沒有此元件時不顯示。 */
+	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> CpuHitClassText;
 	/** 玩家第一勝靠中央、第二勝靠外側；位置由 WBP 決定。 */
 	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidget))
 	TObjectPtr<UBorder> PlayerWinInner;
@@ -121,6 +127,8 @@ protected:
 	FLinearColor EmptyWinColor = FLinearColor(0.08f, 0.08f, 0.08f, 1.0f);
 
 private:
+	/** 依角色最近一次被命中的分類更新頭頂標籤：1 秒內顯示並投影到頭頂上方，否則收起。 */
+	void UpdateHitClassLabel(UTextBlock* Label, const class AFightingCharacter* Fighter) const;
 	/** UI 選取狀態不依賴 World 時間，暫停時仍可變更。 */
 	bool bPauseMenuVisible = false;
 	bool bResultButtonsVisible = false;

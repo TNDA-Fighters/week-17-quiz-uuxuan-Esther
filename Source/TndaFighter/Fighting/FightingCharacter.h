@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "DataTable/TndaCommandData.h"
 #include "Fighting/Camera/FightingCameraTypes.h"
+#include "FightingComboSettings.h"
 #include "FightingCommandLink.h"
 #include "FightingFeedbackSettings.h"
 #include "GameFramework/Character.h"
@@ -354,6 +355,53 @@ public:
 	/** LastReceivedHitClassification 寫入時的 World 遊戲時間（秒）；從未分類為 -1。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Fighting Character|Frame Advantage")
 	double LastReceivedHitClassificationTime = -1.0;
+
+	/**
+	 * 連段擊數的純規則（Week 12）：受擊方在命中當下仍處於 Hitstun，代表上一擊的受擊硬直尚未結束，本擊延續連段（擊數 +1）；
+	 * 否則本擊是新連段的第一擊（回傳 1）。只在未被防禦的命中呼叫，所以被擋與揮空都不會增加擊數。
+	 * bTargetInHitstun 為 true 但 PreviousComboHitCount 已是 0（理論上不應發生）時保守視為第一擊。
+	 */
+	static int32 ResolveComboHitCount(bool bTargetInHitstun, int32 PreviousComboHitCount);
+
+	/**
+	 * 連段結束的純規則（Week 12）：只有離開 Hitstun 才結束——恢復可行動（Neutral／Defending）、防禦成功（Blockstun）
+	 * 或被擊倒（KnockedOut）。Hitstun 中再被命中只重新起算硬直，不經狀態轉移，因此不會誤判為結束。
+	 */
+	static bool ShouldEndCombo(ECombatState FromState, ECombatState ToState);
+
+	/**
+	 * 連段傷害倍率的純規則（Week 12）：第 ComboHit 擊的倍率 = max(Floor, 1 − Step × (ComboHit − 1))，結果夾在 [0, 1]。
+	 * ComboHit 小於等於 1（第一擊或不在連段）固定回傳 1，確保第一擊全額。Step 與 Floor 來自 `UFightingComboSettings`，
+	 * 呼叫端不得傳入寫死的數字；超出 [0, 1] 的值先夾回範圍，避免 ini 被手改成非法值時出現負倍率或放大。
+	 */
+	static float ResolveComboScale(int32 ComboHit, float Step, float Floor);
+
+	/**
+	 * 把原始傷害乘上總倍率並轉回整數的純規則（Week 12）。RawDamage 小於等於 0 回傳 0（沿用 Damage 表「0 代表命中但不扣血」）；
+	 * 大於 0 時依 Rounding 處理小數，結果至少 1，滿足「每擊至少扣 1」。為避免浮點誤差（例如 20 × 0.9 = 18.0000005）
+	 * 讓 Ceil 多進一位或 Floor 少一位，進位與捨去前先以 1e-4 的容差修正。
+	 */
+	static int32 ResolveScaledDamage(int32 RawDamage, float Multiplier, EFightingDamageRounding Rounding);
+
+	/**
+	 * 破招傷害倍率的純規則（Week 12）：只有分類為 CounterHit 才回傳設定倍率（低於 1 時夾成 1），
+	 * 截擊 Interrupt、確反 Punish 與未分類命中依作業規格維持原結果，回傳 1。結果與連段倍率相乘後交給 `ResolveScaledDamage`。
+	 */
+	static float ResolveCounterHitDamageMultiplier(EFightingHitClassification Classification, float CounterHitMultiplier);
+
+	/**
+	 * 受擊硬直幀數的純規則（Week 12）：CounterHit 時在 Damage 表 Hitstun 上加 BonusFrames（負值視為 0），其他分類回傳原值。
+	 * BaseHitstun 小於等於 0（只扣血不硬直的招式）時一律回傳原值，破招不會讓原本不硬直的招式突然產生硬直。
+	 */
+	static int32 ResolveHitstunFrames(int32 BaseHitstun, EFightingHitClassification Classification, int32 BonusFrames);
+
+	/**
+	 * 本角色目前承受中的連段擊數（Week 12）；0 表示不在連段中，1 表示剛吃下連段第一擊。
+	 * 由對手的 `TryApplyHit` 在套用傷害與硬直前寫入；`SetCombatState` 離開 Hitstun 時歸零並記 `Combo end` Log。
+	 * 玩家與 CPU 共用此欄位與規則；Details 面板可在 PIE 中檢視。
+	 */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Fighting Character|Combo")
+	int32 ReceivedComboHitCount = 0;
 
 #if !UE_BUILD_SHIPPING
 	/** 僅供 Development packaged acceptance 在不修改資產的前提下模擬反應 Montage 遺失；一般 Gameplay 不可呼叫。 */
@@ -847,7 +895,7 @@ private:
 	float GetAttackRemainingSeconds() const;
 
 	/** 合法命中或防禦命中後記錄分類與交換；由 TryApplyHit 在套用硬直前呼叫，此時受擊方仍是命中當下的狀態。 */
-	void RecordExchangeHit(AFightingCharacter* Target, bool bGuard);
+	EFightingHitClassification RecordExchangeHit(AFightingCharacter* Target, bool bGuard);
 
 	/** post-actor-tick 收尾後檢查本角色為攻擊方的交換；任一方可行動就定案並寫入雙方結果與 Log。 */
 	void UpdateFrameAdvantage();

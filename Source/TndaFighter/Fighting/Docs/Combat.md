@@ -179,6 +179,18 @@ Editor 與打包版共用通知解析，要求每種恰一、時間有限且 `0 
 
 一般命中與格擋都遞增 `CameraShakeEventSerial`，由攝影機播放 0.15 秒、振幅 4 cm 的左右震動，見 [Camera 的命中震動](Camera.md#命中震動第十七週測驗-hit-push-shake移植自-week-08)。
 
+### 連段傷害遞減與破招獎勵（第十七週測驗）
+
+移植自 Week 12 課後實作（combo-scaling-counter）。參數在 `UFightingComboSettings`（Project Settings > Game > Tnda Combo Tuning），C++ 只放中性值，設計值存在 `Config/DefaultGame.ini`：Step 0.1、Floor 0.3、Round、破招傷害 ×1.2、破招硬直 +4 幀；每次命中才讀 CDO，PIE 中改值下一擊生效。
+
+- **連段計數**：一般命中時受擊方仍在 Hitstun 就延續（`ReceivedComboHitCount + 1`），否則從 1 起算；`SetCombatState` 離開 Hitstun（恢復、Blockstun、KnockedOut）時歸零並記 `Combo end: target= hits= to=`；`ResetRoundCombat` 歸零。被擋、揮空不計數。
+- **遞減**：第 n 擊倍率 = max(Floor, 1 − Step × (n − 1))；與破招倍率相乘後只做一次小數處理，原始傷害大於 0 時至少扣 1，0 維持 0。X 三段為 10／18／8。
+- **破招獎勵**：只有 `CounterHit` 傷害 ×1.2、受擊硬直 +4 幀（Hitstun 0 的招式不加）；截擊、確反維持原結果。`RecordExchangeHit` 回傳本次分類供此使用。破招 X 為扣 12、硬直 33 幀。
+- **順序**：遞減／破招 → 挑戰規則（挑戰 2 鐵壁把 CPU 扣血改 0）→ 扣血；挑戰 3 計分記挑戰規則後的值；命中推拉不受影響。Hit Log 的 `hitstun=` 是實際排入的幀數。
+- **Log**：`ComboDamage: attacker= target= command= combo_hit= raw= combo_scale= class= counter_bonus= final= deducted= base_hitstun= hitstun=`。
+- **頭頂標籤**：一般遊玩時，`UFightingBattleHUD` 每幀依 1P 與其對手的 `LastReceivedHitClassification`，在受擊者頭頂上方顯示「破招 COUNTER HIT」（橘）／「截擊 INTERRUPT」（青）／「確反 PUNISH COUNTER」（紅）約 1 秒（`PlayerHitClassText`／`CpuHitClassText`，`BindWidgetOptional`）；位置比 Debug 面板的標籤高 30 cm，兩者同時開也不重疊。
+- **測試**：`TndaFighter.Fighting.Combat.ComboRule.*`。
+
 ### 一般命中回饋（Week 16）
 
 連續求交沿用最早接觸比例，在該比例內插攻擊球心與受擊膠囊中心線，以膠囊表面求出 `Location` 與指向球心的 `Normal`；正式傷害結算成功且未防禦時，`AFightingCharacter` 發布 `FFightingCombatFeedback`，包含交手／回合、攻擊序列、攻受雙方、Montage、接觸種類與位置。零傷害和致命一擊同樣發布；揮空、無效候選與缺 Damage Row 不發布。事件只驅動表現，不參與扣血、去重或回合仲裁；同一招的多個 Hurtbox 仍由 `HitCharacters` 保證至多一組。雙方同幀互擊各有一筆事件。

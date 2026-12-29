@@ -14,7 +14,7 @@
 | 出招時一定要面對對手 | 5 | 完成 | `face-opponent` |
 | 殘血危機 BGM | 5 | 未完成 | — |
 | HealthBar 受擊震動與低血量警示 | 5 | 未完成 | — |
-| 連段傷害遞減與破招獎勵 | 5 | 未完成 | — |
+| 連段傷害遞減與破招獎勵 | 5 | 完成 | `combo-scaling-counter` |
 | 命中推拉與鏡頭震動 | 5 | 完成 | `hit-push-shake` |
 | 從主選單進入〈雙人對戰〉 | 10 | 完成 | `match-modes`、`versus-2p` |
 | 從主選單進入〈挑戰關卡〉：倒數加倍、半血開局 | 10 | 完成 | `match-modes`、`fast-timer-half-hp` |
@@ -107,6 +107,17 @@
 - **配合 week-17 的細節**：推拉放在角色 Tick 開頭、記錄地面移動起點之前，不會被當成主動移動干擾攻擊位移的接觸協調；受擊者在越頂離地軌跡期間不推，避免和軌跡推進互相干擾；回合重設與 EndPlay 都會停止推拉。震動加在所有構圖混合與越頂 Yaw 鎖定之後。
 - **測試**：Damage 相關測試的內建 CSV 範例補第 6 欄，並新增 HitPushX 合法／非法格式測試；新增 `TndaFighter.Fighting.Camera.Shake`（未啟用為 0、不超過 4 cm、只沿左右、時間到結束、新命中從頭開始）。
 
+### 10. 連段傷害遞減與破招獎勵（`combo-scaling-counter`）
+
+- **來源**：Week 12 課後實作。測驗專案已有 Week 11 的命中分類（破招／截擊／確反），但沒有遞減與加成，所以把我在 Week 12 作業（已驗收）的做法原樣移植，數值也沿用：
+  - **參數外調**：`UFightingComboSettings`（Project Settings > Game > Tnda Combo Tuning），C++ 只放中性值，設計值存在 `DefaultGame.ini`；每次命中才讀，PIE 中改值下一擊生效，不需重新建置。
+  - **遞減**：第 n 擊倍率 = max(30%, 1 − 10% × (n − 1))，四捨五入、至少扣 1（0 傷害維持 0）。受擊方被打中時仍在 Hitstun 才延續連段，離開 Hitstun 歸零；被擋、揮空不計數。
+  - **破招獎勵**：只有破招傷害 ×1.2、受擊硬直 +4 幀（X 收招後再出 X 差 1 幀接不上，破招 +4 幀後可接），截擊與確反維持原結果；兩個倍率先相乘再做一次小數處理。
+- **與 week-17 新功能的配合**：先算遞減與破招，再套挑戰規則——挑戰 2 鐵壁仍把 CPU 扣血改成 0；挑戰 3 的累計傷害記遞減／破招後的傷害。命中推拉不受連段影響。
+- **頭頂標籤（新增）**：week-17 的命中分類標籤只畫在 Debug 面板，一般遊玩看不到。我希望玩家也能看出自己打出了破招、截擊或確反，所以在 `WBP_BattleHUD` 新增兩個標籤（unreal-mcp 加入並讀回），C++ 每幀把標籤投影到被打中那一方的頭頂上方，顯示 1 秒，文字與顏色和 Debug 面板一致（破招橘、截擊青、確反紅）；位置比 Debug 標籤高一點，兩者同時開也不重疊。
+- **沒有移植的部分**：Week 12 為展示「破招才成立的真連段」擴充了 `tnda.Debug.FrameScenario H1／H2`，但 week-17 的情境系統已改版（A～F 的內容不同），直接搬會衝突，所以改成手動打連段並看 Log 與頭頂標籤驗收。
+- **測試**：移植 `TndaFighter.Fighting.Combat.ComboRule.*` 純規則測試。
+
 ## 實作過程
 
 ### 對 AI 的主要要求
@@ -131,6 +142,7 @@
 - `landing-prediction`：自動測試 `Airborne.LandingPrediction`、`CommandLink.*` 通過；貼近、中距離越頂都從頭上越過並緊貼對手落地，沒有卡頓與跳開（`pushed=0`）；遠距離照原距離落在面前；越頂接踢擊照常；牆邊不穿牆；挑戰 2 越頂出場照常判出界。
 - `timed-hp-damage-score`：`ChallengeRules` 綠燈；挑戰 3 計時 30 秒、血條下方顯示 DAMAGE，其他模式時限不變且不顯示；命中後數字增加（Log `Damage score`），對手 HP 為 0 時打中也增加，格擋不增加；時間到傷害多者勝（Log `player_damage=` `cpu_damage=`）；出界平手；下一回合歸 0；一般單人／雙人時間到仍比 HP。
 - `hit-push-shake`：自動測試 `TndaFighter.DataTable`、`Fighting.Camera`、`CommandLink` 通過；輕擊、第二攻擊把對手推遠約 30 cm（Log `push=-30`），右腳踢頭拉近約 20 cm；牆邊停住不穿牆；命中與格擋時鏡頭短暫左右震動後回到原構圖，揮空不震；X 三段與越頂接踢擊照常；挑戰 2 鐵壁不扣血但被推退；雙人、挑戰 1、挑戰 3 回歸正常。
+- `combo-scaling-counter`：自動測試 `Fighting.Combat`（含 ComboRule）、`CommandLink` 通過；X 三段倍率 1.00／0.90／0.80、扣 10／18／8，`Combo end … hits=3` 後下一擊回到 `combo_hit=1`，被擋與揮空不計；破招 X 扣 12、硬直 33，CPU 頭頂出現「破招 COUNTER HIT」；確反與截擊顯示紅／青標籤且 `counter_bonus=1.00`；PIE 中把 Step 改 0.3 後第 2、3 擊變 14、4，改回後 `DefaultGame.ini` 無殘留；挑戰 2 CPU 不扣血、挑戰 3 DAMAGE 依序 +10／+18／+8；雙人模式標籤顯示在被打中的一方。
 
 ### 遇到的問題與解法
 
@@ -168,7 +180,9 @@
 | 15 | `docs: timed-hp-damage-score plan 與 spec`（f9d1c08） | 限時血量戰改比累計傷害的需求與規格 |
 | 16 | `feat: timed-hp-damage-score 限時血量戰比累計傷害`（6073833） | 挑戰 3 時限與計分、勝負改比傷害、HUD 傷害顯示（含 WBP_BattleHUD）、自動測試、文件 |
 | 17 | `docs: hit-push-shake plan 與 spec`（81cb278） | 命中推拉與鏡頭震動的需求與規格 |
-| 18 | （待填）`feat: hit-push-shake 命中推拉與鏡頭震動` | Damage 表 HitPushX、平滑推拉、鏡頭震動、DT_Damage 重新匯入、測試、文件 |
+| 18 | `feat: hit-push-shake 命中推拉與鏡頭震動`（a3596b9） | Damage 表 HitPushX、平滑推拉、鏡頭震動、DT_Damage 重新匯入、測試、文件 |
+| 19 | `docs: combo-scaling-counter plan 與 spec`（6871a75） | 連段遞減與破招獎勵的需求與規格 |
+| 20 | （待填）`feat: combo-scaling-counter 連段遞減與破招獎勵` | 參數設定類別與 ini、連段計數與遞減、破招加成、頭頂分類標籤（含 WBP_BattleHUD）、測試、文件 |
 
 ## 驗收項目
 
@@ -185,4 +199,5 @@
 | 收招轉向（開／關）與出招面對對手 | 通過 | 踢擊、越頂收招瞬轉；基本攻擊不瞬轉；被打斷不轉；起招第一幀面向對手；各模式回歸正常。 |
 | 越頂預判落點（手感改善） | 通過 | 貼近／中距離越頂不再卡頓跳開；遠距離、接招、牆邊、挑戰 2 出場均正常。 |
 | 命中推拉與鏡頭震動 | 通過 | 輕擊／第二攻擊推遠、踢擊拉近，0.15 秒平順完成、牆邊停住；命中與格擋都震動、揮空不震；連段與各模式正常。 |
+| 連段遞減與破招獎勵 | 通過 | 三段連段 10／18／8、連段重設、破招 12 傷害＋33 幀硬直、截擊／確反不加成、頭頂三種標籤、參數 PIE 中即時生效、挑戰模式計分正確。 |
 | 同一次 Standalone Game 完成全部流程 | 未測試 | 最後一張工單統一驗收。 |

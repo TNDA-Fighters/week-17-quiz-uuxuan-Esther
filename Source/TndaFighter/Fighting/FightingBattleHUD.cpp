@@ -245,11 +245,11 @@ void UFightingBattleHUD::UpdateHitClassLabel(UTextBlock* Label, const AFightingC
 	const EFightingHitClassification Classification = IsValid(Fighter) ? Fighter->LastReceivedHitClassification : EFightingHitClassification::None;
 	const double Age = IsValid(Fighter) && World ? World->GetTimeSeconds() - Fighter->LastReceivedHitClassificationTime : LabelSeconds + 1.0;
 	FVector2D ScreenPosition;
-	// Debug 標籤在頭頂上方 30 cm；這裡再高 30 cm，兩者同時開也不會疊在一起。
+	// 緊貼頭頂上方 15 cm（使用者驗收時覺得原本的 60 cm 太高）；與 Debug 面板標籤（30 cm）位置接近，兩者同時開時可能部分重疊。
 	const bool bVisible = Classification != EFightingHitClassification::None && Fighter->LastReceivedHitClassificationTime >= 0.0
 		&& Age <= LabelSeconds && Controller
 		&& UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Controller,
-			Fighter->GetActorLocation() + FVector(0.0, 0.0, Fighter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 60.0),
+			Fighter->GetActorLocation() + FVector(0.0, 0.0, Fighter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 15.0),
 			ScreenPosition, false);
 	if (!bVisible)
 	{

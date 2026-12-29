@@ -188,7 +188,7 @@ Editor 與打包版共用通知解析，要求每種恰一、時間有限且 `0 
 - **破招獎勵**：只有 `CounterHit` 傷害 ×1.2、受擊硬直 +4 幀（Hitstun 0 的招式不加）；截擊、確反維持原結果。`RecordExchangeHit` 回傳本次分類供此使用。破招 X 為扣 12、硬直 33 幀。
 - **順序**：遞減／破招 → 挑戰規則（挑戰 2 鐵壁把 CPU 扣血改 0）→ 扣血；挑戰 3 計分記挑戰規則後的值；命中推拉不受影響。Hit Log 的 `hitstun=` 是實際排入的幀數。
 - **Log**：`ComboDamage: attacker= target= command= combo_hit= raw= combo_scale= class= counter_bonus= final= deducted= base_hitstun= hitstun=`。
-- **頭頂標籤**：一般遊玩時，`UFightingBattleHUD` 每幀依 1P 與其對手的 `LastReceivedHitClassification`，在受擊者頭頂上方顯示「破招 COUNTER HIT」（橘）／「截擊 INTERRUPT」（青）／「確反 PUNISH COUNTER」（紅）約 1 秒（`PlayerHitClassText`／`CpuHitClassText`，`BindWidgetOptional`）；位置比 Debug 面板的標籤高 30 cm，兩者同時開也不重疊。
+- **頭頂標籤**：一般遊玩時，`UFightingBattleHUD` 每幀依 1P 與其對手的 `LastReceivedHitClassification`，在受擊者頭頂上方顯示「破招 COUNTER HIT」（橘）／「截擊 INTERRUPT」（青）／「確反 PUNISH COUNTER」（紅）約 1 秒（`PlayerHitClassText`／`CpuHitClassText`，`BindWidgetOptional`）；位置在頭頂上方 15 cm（驗收後由 60 cm 下移），與 Debug 面板的標籤接近，兩者同時開時可能部分重疊。
 - **測試**：`TndaFighter.Fighting.Combat.ComboRule.*`。
 
 ### 一般命中回饋（Week 16）

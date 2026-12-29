@@ -371,6 +371,9 @@ public:
 	/** 攻擊播放與自身 BlendOut 期間回傳已接受的構圖列舉、招式 ID 與啟用序號。 */
 	FFightingCameraShotRequest GetActiveCameraShotRequest() const;
 
+	/** 本角色造成有效命中（一般命中與格擋）的累計次數；攝影機只讀取它來偵測新的震動事件（hit-push-shake）。 */
+	uint32 GetCameraShakeEventSerial() const { return CameraShakeEventSerial; }
+
 	/**
 	 * 指定本角色在當次對局中的唯一對手。
 	 * 無效、自身或與既有有效配對不同的角色會被拒絕；相同角色可安全重複指定。
@@ -792,6 +795,17 @@ private:
 	/** 起跳前 Capsule 對 Pawn 的回應，落地後原樣還原，保留除錯指令設定的 Overlap。 */
 	TEnumAsByte<ECollisionResponse> AirborneSavedPawnResponse = ECR_Block;
 
+	/** 受擊推拉的總時長（秒）；與受擊動畫、移動速度無關的獨立進度（Week 08 移植）。 */
+	static constexpr float HitPushDuration = 0.15f;
+	/** 本次推拉的水平總位移（cm）；只在 InitHitPush 決定，EndHitPush 歸零。 */
+	FVector HitPushTotalOffset = FVector::ZeroVector;
+	/** 本次推拉已推進的秒數，範圍 [0, HitPushDuration]。 */
+	float HitPushElapsed = 0.0f;
+	/** 是否正在推拉；false 時 TickHitPush 不做任何事。 */
+	bool bHitPushActive = false;
+	/** 命中震動事件序號，初值 0；一般命中與格擋各遞增一次，揮空與重複接觸不遞增。 */
+	uint32 CameraShakeEventSerial = 0;
+
 	/** 只接受原 AnimInstance 與 instance ID 的結束事件，防止同資產舊回呼解除新攻擊。 */
 	void HandleAttackEnded(UAnimMontage* Montage, bool bInterrupted, TWeakObjectPtr<UAnimInstance> PlaybackOwner, int32 InstanceId);
 
@@ -1095,6 +1109,15 @@ private:
 	bool bFaceOpponentOnEndThisAttack = false;
 	/** 挑戰 3「限時血量戰」：可行動時推進待回滿的生命值；非挑戰或未歸零時不做任何事。 */
 	void UpdateChallengeRefill(float DeltaSeconds);
+	/**
+	 * 受擊推拉（Week 08 移植）：開始一次新的推拉，先結束尚未完成的舊推拉。
+	 * Distance 為 HitPushX（cm）：正值靠近攻擊者、負值遠離；0 或方向無法決定時維持停止。
+	 */
+	void InitHitPush(float Distance, const FVector& AttackerLocation);
+	/** 每幀沿總位移線性推進並以 Capsule 掃掠；受阻或到達時長即結束。離地軌跡期間直接結束。 */
+	void TickHitPush(float DeltaSeconds);
+	/** 停止推拉並清除進度；不還原位置。 */
+	void EndHitPush();
 
 	/** 由 GameMode 一次建立的唯一弱對手參照；不在角色 Tick 內搜尋或重新配對。 */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Fighting Character|Opponent", meta = (AllowPrivateAccess = "true"))

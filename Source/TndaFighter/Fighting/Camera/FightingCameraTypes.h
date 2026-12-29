@@ -42,6 +42,9 @@ struct FFightingCameraFrameInput
 	 * 避免雙方連線在越過瞬間轉向造成鏡頭急甩。焦點、臂長與 FOV 照常計算；解除後由 Director 以限速追回正常構圖。
 	 */
 	bool bLockBoomYaw = false;
+	/** 雙方的命中震動事件序號；Director 比對與上次觀察值是否不同來判斷是否有新的震動事件（hit-push-shake）。 */
+	uint32 PlayerShakeSerial = 0;
+	uint32 CpuShakeSerial = 0;
 };
 
 /** Director 計算完成、可直接套到 CameraActor 元件的完整構圖。 */

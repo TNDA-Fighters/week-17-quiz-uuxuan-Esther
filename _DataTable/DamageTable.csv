@@ -1,4 +1,4 @@
-ID,Title,Damage,Hitstun,Blockstun
-1,輕擊,10,29,26
-2,右腳踢頭,15,49,46
-3,第二攻擊,20,32,28
+ID,Title,Damage,Hitstun,Blockstun,HitPushX
+1,輕擊,10,29,26,-30
+2,右腳踢頭,15,49,46,20
+3,第二攻擊,20,32,28,-30

@@ -22,7 +22,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 /** Reimport 即時驗證與 Subsystem 共用 Reader 與跨表規則：合法登記通過、跨表缺失歸入 Command、單表來源錯誤只列該表。 */
 bool FTndaReimportValidationTest::RunTest(const FString& Parameters)
 {
-	const FString DamageCsv = TEXT("ID,Title,Damage,Hitstun,Blockstun\n1,輕擊,10,12,8\n2,零傷害,0,0,0\n");
+	const FString DamageCsv = TEXT("ID,Title,Damage,Hitstun,Blockstun,HitPushX\n1,輕擊,10,12,8,-30\n2,零傷害,0,0,0,0\n");
 	const FString CommandCsv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
 		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis\",,,\n")
 		TEXT("3,第二攻擊,Y,AM_Attack_02,1,0,None,2,hand_l,calf_l,,,\n");
@@ -70,7 +70,7 @@ bool FTndaReimportValidationTest::RunTest(const FString& Parameters)
 	CommandTable->AddRow(TEXT("3"), Original);
 
 	// Damage 來源非法：只有 Damage 列錯；Command 單表仍通過，且因 Damage 未準備而不做跨表檢查。
-	TestTrue(TEXT("寫入非法的 Damage 來源"), FFileHelper::SaveStringToFile(TEXT("ID,Title,Damage,Hitstun,Blockstun\n1,負值,-1,0,0\n2,零傷害,0,0,0\n"), *DamagePath));
+	TestTrue(TEXT("寫入非法的 Damage 來源"), FFileHelper::SaveStringToFile(TEXT("ID,Title,Damage,Hitstun,Blockstun,HitPushX\n1,負值,-1,0,0,0\n2,零傷害,0,0,0,0\n"), *DamagePath));
 	TestFalse(TEXT("來源錯誤使驗證失敗"), TndaDataTableEditorValidation::ValidateTables(Tables, Errors));
 	TestTrue(TEXT("來源錯誤定位 Damage 表的 Damage 欄"), HasField(Errors.Find(TEXT("Damage")), TEXT("Damage")));
 	TestFalse(TEXT("Command 不因 Damage 來源錯誤而列錯"), Errors.Contains(TEXT("Command")));

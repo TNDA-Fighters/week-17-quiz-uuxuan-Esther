@@ -126,6 +126,8 @@ FFightingCameraFrameInput AFightingCameraActor::BuildFrameInput(
 	Frame.PlayerShot = PlayerCharacter->GetActiveCameraShotRequest();
 	Frame.CpuShot = CpuCharacter->GetActiveCameraShotRequest();
 	Frame.bLockBoomYaw = PlayerCharacter->IsAirborneArcActive() || CpuCharacter->IsAirborneArcActive();
+	Frame.PlayerShakeSerial = PlayerCharacter->GetCameraShakeEventSerial();
+	Frame.CpuShakeSerial = CpuCharacter->GetCameraShakeEventSerial();
 	return Frame;
 }
 

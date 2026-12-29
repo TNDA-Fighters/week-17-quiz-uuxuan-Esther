@@ -1810,6 +1810,8 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 	if (EvaluateHitOutcome(bDefenseHit, Damage.Hitstun, 1) == EHitOutcome::Guard)
 	{
 		Target->OnHitResolved(DefenseSource, 0);
+		// 格擋也是有效命中：遞增震動序號讓鏡頭震動；格擋不推拉（hit-push-shake）。
+		++CameraShakeEventSerial;
 		// 防禦硬直與傷害在同一列（ADR-0005）：命中當下查表取得幀數；Blockstun 為 0 時防住但不硬直、不播反應。
 		Target->QueueStun(ECombatState::Blockstun, Damage.Blockstun);
 		UE_LOG(LogTndaFighter, Log,
@@ -1824,6 +1826,10 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 	AFightingGameMode* DamageRuleMode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
 	const int32 RuledDamage = DamageRuleMode ? DamageRuleMode->ResolveChallengeDamage(Target, Damage.Damage) : Damage.Damage;
 	const int32 Deducted = IsValid(TargetHealth) ? TargetHealth->ApplyDamage(RuledDamage) : 0;
+	// 命中推拉（hit-push-shake）：一般命中都推，扣 0 也推（挑戰 2 鐵壁、挑戰 3 對方 HP 為 0 時仍會被打退）；
+	// HitPushX=0 也呼叫，讓新命中停止受擊者尚未完成的舊推拉。受擊者在離地軌跡（越頂）期間不推，避免與軌跡推進互相干擾。
+	if (!Target->IsAirborneArcActive()) { Target->InitHitPush(Damage.HitPushX, GetActorLocation()); }
+	++CameraShakeEventSerial;
 	// 挑戰 3 計分：記這一擊的傷害值（對方 HP 已是 0 時照樣計入）；格擋在上方的分支就返回，不會走到這裡。
 	if (DamageRuleMode) { DamageRuleMode->RecordChallengeDamage(this, RuledDamage); }
 	// 沒有生命值元件的角色不會歸零；以 1 表示仍存活，只依 Hitstun 決定是否硬直。
@@ -1852,9 +1858,9 @@ bool AFightingCharacter::TryApplyHit(const FAttackHitCandidate& Candidate)
 	}
 	// DamageOnly 只扣血不改狀態。
 	UE_LOG(LogTndaFighter, Log,
-		TEXT("Hit: attacker=%s command=%d damage_id=%d damage=%d deducted=%d target=%s hurtbox=%s remaining=%d montage_time=%.6f compensated=%d hitstun=%d outcome=%d"),
+		TEXT("Hit: attacker=%s command=%d damage_id=%d damage=%d deducted=%d target=%s hurtbox=%s remaining=%d montage_time=%.6f compensated=%d hitstun=%d outcome=%d push=%g"),
 		*GetName(), CurrentAttack.Id, CurrentAttack.DamageId, Damage.Damage, Deducted, *Target->GetName(), *HurtboxBone.ToString(),
-		IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 0, ContactMontageTime, bCompensated, Damage.Hitstun, static_cast<int32>(Outcome));
+		IsValid(TargetHealth) ? TargetHealth->CurrentHealth : 0, ContactMontageTime, bCompensated, Damage.Hitstun, static_cast<int32>(Outcome), Damage.HitPushX);
 	PublishCombatFeedback(Candidate, Target, EFightingContactFeedbackKind::Hit);
 #if !UE_BUILD_SHIPPING
 	OnDebugHitResolved.Broadcast(this, Target, GFrameCounter);
@@ -2201,6 +2207,7 @@ void AFightingCharacter::CloseRoundCombat()
 
 void AFightingCharacter::ResetRoundCombat()
 {
+	EndHitPush();
 	bLandingFeedbackPending = false;
 	bLandingPlaybackPending = false;
 	++LandingFeedbackSerial;
@@ -2326,6 +2333,8 @@ ERelativeDirection AFightingCharacter::ClassifyRelativeDirection(
 void AFightingCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// 受擊推拉在記錄本幀地面移動起點之前推進，推拉位移不會被當成主動移動參與攻擊位移的接觸協調。
+	TickHitPush(DeltaSeconds);
 	GroundMovementStartWorldTime = GetWorld()->GetTimeSeconds();
 	GroundMovementStart = GetActorLocation();
 	// 離地軌跡先推進或落地，UpdateAttack 才能依本幀是否仍在離地期間決定要不要因離地收招。
@@ -2350,6 +2359,59 @@ void AFightingCharacter::UpdateChallengeRefill(float DeltaSeconds)
 	if (!IsRoundFight() || !IsCombatStateActionable(GetCombatState())) { return; }
 	const AFightingGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFightingGameMode>() : nullptr;
 	RefillHealth->TickChallengeRefill(DeltaSeconds, Mode ? Mode->GetChallengeRefillSeconds() : 1.0f);
+}
+
+void AFightingCharacter::InitHitPush(float Distance, const FVector& AttackerLocation)
+{
+	// 新推拉一律取代舊推拉：先清掉尚未完成的進度，HitPushX=0 的命中也因此能停止舊推拉。
+	EndHitPush();
+	// 方向 = 攻擊者位置 − 受擊者位置，只取水平分量，避免高低差把角色壓進地面或抬離地面。
+	FVector TowardAttacker = AttackerLocation - GetActorLocation();
+	TowardAttacker.Z = 0.0;
+	// 推拉距離為 0，或雙方水平位置幾乎重疊而無法決定方向時，維持停止狀態。
+	if (FMath::IsNearlyZero(Distance) || !TowardAttacker.Normalize())
+	{
+		return;
+	}
+	// 正值沿「朝攻擊者」方向（拉近），負值反向（推遠）。這裡只記錄要求，實際移動由 TickHitPush 逐幀完成。
+	HitPushTotalOffset = TowardAttacker * Distance;
+	HitPushElapsed = 0.0f;
+	bHitPushActive = true;
+}
+
+void AFightingCharacter::TickHitPush(float DeltaSeconds)
+{
+	if (!bHitPushActive)
+	{
+		return;
+	}
+	// 推拉途中進入越頂離地軌跡時由軌跡接管位置，推拉直接結束。
+	if (IsAirborneArcActive())
+	{
+		EndHitPush();
+		return;
+	}
+	// 本幀秒數限制為非負且不超過剩餘時間；最後一幀只補剩下的部分，累計位移恰好等於總位移。
+	const float Remaining = HitPushDuration - HitPushElapsed;
+	const float StepSeconds = FMath::Clamp(DeltaSeconds, 0.0f, Remaining);
+	HitPushElapsed += StepSeconds;
+	// 線性推進：本幀位移 = 總位移 × (本幀秒數 ÷ 總時長)。
+	const FVector StepOffset = HitPushTotalOffset * (StepSeconds / HitPushDuration);
+	// Sweep：以根膠囊掃掠移動，碰到場地牆或對手膠囊會停在接觸處，不穿越也不傳送；被擋住時實際距離可能比設定短。
+	FHitResult Hit;
+	AddActorWorldOffset(StepOffset, true, &Hit);
+	if (Hit.bBlockingHit || HitPushElapsed >= HitPushDuration)
+	{
+		EndHitPush();
+	}
+}
+
+void AFightingCharacter::EndHitPush()
+{
+	// 只清除推拉狀態，不還原位置：角色停在已移動到的地方。
+	bHitPushActive = false;
+	HitPushElapsed = 0.0f;
+	HitPushTotalOffset = FVector::ZeroVector;
 }
 
 bool AFightingCharacter::TryExecuteCommand(FName Command, const TArray<int32>& Directions)
@@ -3496,6 +3558,7 @@ void AFightingCharacter::ClearAttackMovementIntent()
 
 void AFightingCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	EndHitPush();
 	bLandingFeedbackPending = false;
 	bLandingPlaybackPending = false;
 	++LandingFeedbackSerial;

@@ -2,6 +2,7 @@
 
 #include "Fighting/Camera/FightingCameraDirector.h"
 
+#include "Fighting/Camera/FightingCameraShake.h"
 #include "Fighting/Camera/FightingCameraShot.h"
 #include "TndaFighter.h"
 
@@ -130,6 +131,10 @@ public:
 		// 重新初始化代表新的起始構圖，不延續上一段離地軌跡解除後的限速追回。
 		bRecoveringLockedYaw = false;
 		bInitialized = true;
+		// 初始序號只作為比對基準，不代表新事件；重新初始化也清掉進行中的震動。
+		ObservedPlayerShakeSerial = InitialFrame.PlayerShakeSerial;
+		ObservedCpuShakeSerial = InitialFrame.CpuShakeSerial;
+		Shake.End();
 
 		const FShotCandidate Winner = ChooseWinner(InitialFrame);
 		TargetKey = Winner.Shot ? Winner.Key : NormalShotKey;
@@ -153,6 +158,7 @@ public:
 			BeginTransition(Frame, NewTarget);
 		}
 		AdvanceTransition(SafeDeltaSeconds);
+		UpdateShake(Frame, SafeDeltaSeconds);
 		return EvaluatePose(Frame, SafeDeltaSeconds);
 	}
 
@@ -419,8 +425,34 @@ private:
 			}
 		}
 
+		// 命中震動：在所有構圖混合與 Yaw 鎖定之後、SanitizePose 之前加入。以最終 BoomRotation 把相機本地右方向的偏移
+		// 轉成世界方向，只加到 FocusLocation；Result 每幀從角色位置重新計算，偏移不會累積到下一幀（Week 08 移植）。
+		const FVector LocalShakeOffset = Shake.GetLocalOffset();
+		if (!LocalShakeOffset.IsZero())
+		{
+			Result.FocusLocation += Result.BoomRotation.RotateVector(LocalShakeOffset);
+		}
+
 		SanitizePose(Result, NormalPose);
 		return Result;
+	}
+
+	void UpdateShake(const FFightingCameraFrameInput& Frame, float DeltaSeconds)
+	{
+		// 序號與上次觀察值不同就代表有新的有效命中；用「不同」而非「較大」，序號回繞時也不會漏判。
+		const bool bPlayerShake = Frame.PlayerShakeSerial != ObservedPlayerShakeSerial;
+		const bool bCpuShake = Frame.CpuShakeSerial != ObservedCpuShakeSerial;
+		ObservedPlayerShakeSerial = Frame.PlayerShakeSerial;
+		ObservedCpuShakeSerial = Frame.CpuShakeSerial;
+		if (bPlayerShake || bCpuShake)
+		{
+			// 同一幀雙方都觸發時只重新啟動一次；本幀從 0 秒開始，偏移為 0。
+			Shake.Init();
+		}
+		else
+		{
+			Shake.Tick(DeltaSeconds);
+		}
 	}
 
 	void SanitizePose(FFightingCameraPose& Pose, const FFightingCameraPose& FallbackPose) const
@@ -453,6 +485,11 @@ private:
 	bool bRecoveringLockedYaw = false;
 	bool bInitialized = false;
 	TSet<uint8> WarnedUnknownShots;
+	/** 命中震動；計時與公式全部封裝在 FFightingCameraShake，Director 只負責 Init／Tick／End 與合成。 */
+	FFightingCameraShake Shake;
+	/** 上次觀察到的雙方震動序號。 */
+	uint32 ObservedPlayerShakeSerial = 0;
+	uint32 ObservedCpuShakeSerial = 0;
 };
 
 FFightingCameraDirector::FFightingCameraDirector()

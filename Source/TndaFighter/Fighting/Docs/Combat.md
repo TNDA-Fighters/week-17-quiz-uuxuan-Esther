@@ -173,6 +173,12 @@ Editor 與打包版共用通知解析，要求每種恰一、時間有限且 `0 
 
 全部通過後才呼叫 `UTndaDamageReader::TryGetDamage(GameInstance, CurrentAttack.DamageId)`（ADR-0002：候選結算當下查表，Reimport 後下一次命中用新值）；查不到時記 Warning、不扣血也不加入集合。候選一旦通過規則就先加入 `HitCharacters`，因此防禦同樣消耗該揮擊對此對手的一次命中。
 
+### 命中推拉與鏡頭震動（第十七週測驗）
+
+移植自 Week 08 實作題（hit-push-shake）。一般命中扣血後，攻擊者呼叫受擊者的 `InitHitPush(Damage.HitPushX, 攻擊者位置)`：方向為雙方水平連線，正值拉近、負值推遠；**扣 0 也推**（挑戰 2 鐵壁、挑戰 3 對方 HP 為 0 時仍會被打退），HitPushX=0 只停止尚未完成的舊推拉。格擋不推。受擊者在離地軌跡（越頂）期間不推，推拉中途進入離地軌跡也直接結束。`TickHitPush` 在角色 Tick 開頭（記錄本幀地面移動起點之前）沿總位移線性推進 0.15 秒，以根 Capsule 掃掠移動，碰到牆或對手即停在接觸處；新命中取代舊推拉；`ResetRoundCombat` 與 EndPlay 都 `EndHitPush()`。Hit Log 追加 `push=`。
+
+一般命中與格擋都遞增 `CameraShakeEventSerial`，由攝影機播放 0.15 秒、振幅 4 cm 的左右震動，見 [Camera 的命中震動](Camera.md#命中震動第十七週測驗-hit-push-shake移植自-week-08)。
+
 ### 一般命中回饋（Week 16）
 
 連續求交沿用最早接觸比例，在該比例內插攻擊球心與受擊膠囊中心線，以膠囊表面求出 `Location` 與指向球心的 `Normal`；正式傷害結算成功且未防禦時，`AFightingCharacter` 發布 `FFightingCombatFeedback`，包含交手／回合、攻擊序列、攻受雙方、Montage、接觸種類與位置。零傷害和致命一擊同樣發布；揮空、無效候選與缺 Damage Row 不發布。事件只驅動表現，不參與扣血、去重或回合仲裁；同一招的多個 Hurtbox 仍由 `HitCharacters` 保證至多一組。雙方同幀互擊各有一筆事件。

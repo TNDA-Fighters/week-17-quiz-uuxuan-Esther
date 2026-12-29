@@ -9,15 +9,41 @@
 #include "DataTable/TndaDataTableValidation.h"
 #endif
 
+#if WITH_EDITOR
+namespace
+{
+	/** 嚴格解析 HitPushX（Week 08 移植）：可有一個正負號、數字、最多一個小數點，不得有其他字元。 */
+	bool TryParseHitPushX(const TCHAR* Text, float& OutValue)
+	{
+		if (!Text || Text[0] == TEXT('\0')) { return false; }
+		const TCHAR* Cursor = Text;
+		if (*Cursor == TEXT('+') || *Cursor == TEXT('-')) { ++Cursor; }
+		int32 DigitCount = 0;
+		bool bSeenDot = false;
+		for (; *Cursor != TEXT('\0'); ++Cursor)
+		{
+			if (FChar::IsDigit(*Cursor)) { ++DigitCount; }
+			else if (*Cursor == TEXT('.') && !bSeenDot) { bSeenDot = true; }
+			// e/E（科學記號）、nan、inf、第二個符號與尾隨文字都在這裡擋下。
+			else { return false; }
+		}
+		if (DigitCount == 0) { return false; }
+		OutValue = FCString::Atof(Text);
+		// 太大的數字轉成 float 會變無限大。
+		return FMath::IsFinite(OutValue);
+	}
+}
+#endif
+
 bool UTndaDamageReader::Prepare(const UDataTable* Table, TArray<FString>& OutErrors)
 {
 	// 1. 共用 Prepare 先透過虛擬 Reset 清掉舊 Damages／Rows，再複製原表；失敗時也不回退舊版本。
 	const bool bCopied = Super::Prepare(Table, OutErrors);
 #if WITH_EDITOR
 	// 匯入後的 RowMap 可能已遺失重複 ID 或非法數字的原文，Editor 必須另外檢查來源 CSV。
-	// 五欄契約固定為 ID,Title,Damage,Hitstun,Blockstun；三個數值原文都必須完整解析為 int32 且不為負，
-	// 舊三欄 CSV 因表頭欄數不符而擋下，硬直不能靜默補 0。
-	TndaDataTableValidation::ValidateCsvSource(Table, { TEXT("ID"), TEXT("Title"), TEXT("Damage"), TEXT("Hitstun"), TEXT("Blockstun") },
+	// 六欄契約固定為 ID,Title,Damage,Hitstun,Blockstun,HitPushX；三個整數原文都必須完整解析為 int32 且不為負，
+	// HitPushX 必須是完整的十進位有限數值；舊五欄 CSV 因表頭欄數不符而擋下，推拉不能靜默補 0。
+	TndaDataTableValidation::ValidateCsvSource(Table, { TEXT("ID"), TEXT("Title"), TEXT("Damage"), TEXT("Hitstun"), TEXT("Blockstun"), TEXT("HitPushX") },
 		[](const TArray<const TCHAR*>& Cells, const TFunctionRef<void(const TCHAR*, const FString&)>& Error)
 		{
 			const TCHAR* Fields[] = { TEXT("Damage"), TEXT("Hitstun"), TEXT("Blockstun") };
@@ -28,6 +54,11 @@ bool UTndaDamageReader::Prepare(const UDataTable* Table, TArray<FString>& OutErr
 				{
 					Error(Fields[Index], TEXT("原始內容必須完整解析為大於等於 0 的 int32。"));
 				}
+			}
+			float HitPushX = 0.0f;
+			if (!TryParseHitPushX(Cells[5], HitPushX))
+			{
+				Error(TEXT("HitPushX"), TEXT("原始內容必須是完整的十進位有限數值，例如 -30、20、0、12.5。"));
 			}
 		}, OutErrors);
 #endif
@@ -51,17 +82,19 @@ bool UTndaDamageReader::Prepare(const UDataTable* Table, TArray<FString>& OutErr
 		Damage.Damage = Row.Damage;
 		Damage.Hitstun = Row.Hitstun;
 		Damage.Blockstun = Row.Blockstun;
+		Damage.HitPushX = Row.HitPushX;
 		// 非 Editor 仍需確保 ID 可解析且扣血量與兩個硬直都不為負；Title 與 CSV 原文檢查只在 Editor 執行。
 		const bool bDamageValid = Row.Damage >= 0;
 		const bool bHitstunValid = Row.Hitstun >= 0;
 		const bool bBlockstunValid = Row.Blockstun >= 0;
-		bAllPrepared &= bIdValid && bDamageValid && bHitstunValid && bBlockstunValid;
+		const bool bPushValid = FMath::IsFinite(Row.HitPushX);
+		bAllPrepared &= bIdValid && bDamageValid && bHitstunValid && bBlockstunValid && bPushValid;
 #if !WITH_EDITOR
 		// 打包版沒有 Editor 驗證，整表失敗時至少記錄失敗列與檢查結果。
-		if (!(bIdValid && bDamageValid && bHitstunValid && bBlockstunValid))
+		if (!(bIdValid && bDamageValid && bHitstunValid && bBlockstunValid && bPushValid))
 		{
-			UE_LOG(LogTndaFighter, Warning, TEXT("DataTables TableId=Damage Row=%s invalid: id=%d damage=%d hitstun=%d blockstun=%d"),
-				*Pair.Key.ToString(), bIdValid, bDamageValid, bHitstunValid, bBlockstunValid);
+			UE_LOG(LogTndaFighter, Warning, TEXT("DataTables TableId=Damage Row=%s invalid: id=%d damage=%d hitstun=%d blockstun=%d push=%d"),
+				*Pair.Key.ToString(), bIdValid, bDamageValid, bHitstunValid, bBlockstunValid, bPushValid);
 		}
 #endif
 #if WITH_EDITOR
@@ -74,6 +107,7 @@ bool UTndaDamageReader::Prepare(const UDataTable* Table, TArray<FString>& OutErr
 		if (!bDamageValid) { Error(TEXT("Damage"), TEXT("扣血量必須大於等於 0。")); }
 		if (!bHitstunValid) { Error(TEXT("Hitstun"), TEXT("受擊硬直設計幀必須大於等於 0。")); }
 		if (!bBlockstunValid) { Error(TEXT("Blockstun"), TEXT("防禦硬直設計幀必須大於等於 0。")); }
+		if (!bPushValid) { Error(TEXT("HitPushX"), TEXT("推拉距離必須是有限數值。")); }
 #endif
 		if (bIdValid)
 		{

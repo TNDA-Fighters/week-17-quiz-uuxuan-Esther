@@ -20,11 +20,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	"TndaFighter.DataTable.DamageValidation",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** 用隔離來源驗證 Damage 表的五欄契約（ID,Title,Damage,Hitstun,Blockstun）與完整錯誤矩陣，絕不覆寫正式 CSV。 */
+/** 用隔離來源驗證 Damage 表的六欄契約（ID,Title,Damage,Hitstun,Blockstun,HitPushX）與完整錯誤矩陣，絕不覆寫正式 CSV。 */
 bool FTndaDamageValidationTest::RunTest(const FString& Parameters)
 {
-	const FString Header = TEXT("ID,Title,Damage,Hitstun,Blockstun\n");
-	const FString ValidRows = TEXT("1,輕擊,10,12,8\n2,零傷害,0,0,0\n");
+	const FString Header = TEXT("ID,Title,Damage,Hitstun,Blockstun,HitPushX\n");
+	const FString ValidRows = TEXT("1,輕擊,10,12,8,-30\n2,零傷害,0,0,0,0\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week07DamageValidation.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	ON_SCOPE_EXIT { IFileManager::Get().Delete(*SourcePath); };
@@ -40,7 +40,7 @@ bool FTndaDamageValidationTest::RunTest(const FString& Parameters)
 	};
 	TestTrue(TEXT("寫入合法來源"), FFileHelper::SaveStringToFile(Header + ValidRows, *SourcePath));
 	TArray<FString> Errors;
-	TestTrue(TEXT("合法五欄可準備整表"), Reader->Prepare(Table.Get(), Errors));
+	TestTrue(TEXT("合法六欄可準備整表"), Reader->Prepare(Table.Get(), Errors));
 	TestTrue(TEXT("合法來源沒有錯誤"), Errors.IsEmpty());
 	TestTrue(TEXT("數值 ID 1 已整理"), Reader->ContainsDamageId(1));
 	TestTrue(TEXT("Damage=0 是合法值"), Reader->ContainsDamageId(2));
@@ -55,23 +55,38 @@ bool FTndaDamageValidationTest::RunTest(const FString& Parameters)
 	// 舊三欄 CSV 不再合法：硬直欄位不能靜默補 0。
 	CheckSource(TEXT("ID,Title,Damage\n1,測試,10\n"), TEXT("Header"));
 	CheckSource(TEXT("ID,Title\n1,測試\n"), TEXT("Header"));
-	CheckSource(TEXT("ID,Title,Damage,Hitstun,Blockstun,Extra\n1,測試,1,0,0,0\n"), TEXT("Header"));
-	CheckSource(TEXT("id,Title,Damage,Hitstun,Blockstun\n") + ValidRows, TEXT("ID"));
-	CheckSource(TEXT("ID,Damage,Title,Hitstun,Blockstun\n1,10,測試,0,0\n"), TEXT("Damage"));
-	CheckSource(TEXT("ID,Title,Damage,Blockstun,Hitstun\n1,測試,10,0,0\n"), TEXT("Hitstun"));
+	// 舊五欄（沒有 HitPushX）也不再合法：推拉距離不能靜默補 0。
+	CheckSource(TEXT("ID,Title,Damage,Hitstun,Blockstun\n1,測試,10,0,0\n"), TEXT("Header"));
+	CheckSource(TEXT("ID,Title,Damage,Hitstun,Blockstun,HitPushX,Extra\n1,測試,1,0,0,0,0\n"), TEXT("Header"));
+	CheckSource(TEXT("id,Title,Damage,Hitstun,Blockstun,HitPushX\n") + ValidRows, TEXT("ID"));
+	CheckSource(TEXT("ID,Damage,Title,Hitstun,Blockstun,HitPushX\n1,10,測試,0,0,0\n"), TEXT("Damage"));
+	CheckSource(TEXT("ID,Title,Damage,Blockstun,Hitstun,HitPushX\n1,測試,10,0,0,0\n"), TEXT("Hitstun"));
+	CheckSource(TEXT("ID,Title,Damage,Hitstun,Blockstun,Push\n1,測試,10,0,0,0\n"), TEXT("HitPushX"));
 	CheckSource(Header + TEXT("1,少欄,10\n"), TEXT("CSV"));
-	CheckSource(Header + TEXT("1,\"未閉合,10,0,0\n"), TEXT("CSV"));
-	CheckSource(Header + TEXT("1,重複,10,0,0\n1,重複,20,0,0\n"), TEXT("ID"));
+	CheckSource(Header + TEXT("1,\"未閉合,10,0,0,0\n"), TEXT("CSV"));
+	CheckSource(Header + TEXT("1,重複,10,0,0,0\n1,重複,20,0,0,0\n"), TEXT("ID"));
 	for (const TCHAR* Id : { TEXT("01"), TEXT("+1"), TEXT("1abc"), TEXT("2147483648") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("%s,測試,10,0,0\n"), Id), TEXT("ID"));
+		CheckSource(Header + FString::Printf(TEXT("%s,測試,10,0,0,0\n"), Id), TEXT("ID"));
 	}
 	for (const TCHAR* Damage : { TEXT("-1"), TEXT("1abc"), TEXT("2147483648"), TEXT("1.5"), TEXT("") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("1,測試,%s,0,0\n"), Damage), TEXT("Damage"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,%s,0,0,0\n"), Damage), TEXT("Damage"));
 		// 硬直兩欄與 Damage 同一套整數契約：負值、非整數、溢位與空白都擋下。
-		CheckSource(Header + FString::Printf(TEXT("1,測試,10,%s,0\n"), Damage), TEXT("Hitstun"));
-		CheckSource(Header + FString::Printf(TEXT("1,測試,10,0,%s\n"), Damage), TEXT("Blockstun"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,10,%s,0,0\n"), Damage), TEXT("Hitstun"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,10,0,%s,0\n"), Damage), TEXT("Blockstun"));
+	}
+	// HitPushX：可帶正負號與小數；科學記號、非數字、空白、只有符號、雙符號與尾隨文字都擋下（hit-push-shake）。
+	for (const TCHAR* Push : { TEXT("1e3"), TEXT("abc"), TEXT(""), TEXT("-"), TEXT("--5"), TEXT("5cm"), TEXT("1.2.3"), TEXT("nan"), TEXT("inf") })
+	{
+		CheckSource(Header + FString::Printf(TEXT("1,測試,10,0,0,%s\n"), Push), TEXT("HitPushX"));
+	}
+	for (const TCHAR* Push : { TEXT("-30"), TEXT("20"), TEXT("0"), TEXT("+12.5"), TEXT("-0.5") })
+	{
+		TestTrue(TEXT("寫入合法 HitPushX 案例"), FFileHelper::SaveStringToFile(Header + FString::Printf(TEXT("1,測試,10,0,0,%s\n"), Push), *SourcePath));
+		TArray<FString> PushErrors;
+		Reader->Prepare(Table.Get(), PushErrors);
+		TestFalse(*FString::Printf(TEXT("合法 HitPushX %s 不報錯"), Push), HasField(PushErrors, TEXT("HitPushX")));
 	}
 	IFileManager::Get().Delete(*SourcePath);
 	Errors.Reset();
@@ -114,7 +129,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 /** 經正式 GI 入口驗證命中當下查表、失效後重建，以及 Command→Damage 跨表檢查的首次準備與 Reimport 兩條路徑。 */
 bool FTndaDamageLookupTest::RunTest(const FString& Parameters)
 {
-	const FString DamageCsv = TEXT("ID,Title,Damage,Hitstun,Blockstun\n1,輕擊,10,12,8\n2,零傷害,0,18,0\n");
+	const FString DamageCsv = TEXT("ID,Title,Damage,Hitstun,Blockstun,HitPushX\n1,輕擊,10,12,8,-30\n2,零傷害,0,18,0,12.5\n");
 	const FString CommandCsv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
 		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis\",,,\n")
 		TEXT("3,第二攻擊,Y,AM_Attack_02,1,0,None,2,hand_l,calf_l,,,\n");
@@ -160,9 +175,11 @@ bool FTndaDamageLookupTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("ID 1 的數值 ID"), Damage.Id, 1);
 		TestEqual(TEXT("ID 1 的受擊硬直設計幀"), Damage.Hitstun, 12);
 		TestEqual(TEXT("ID 1 的防禦硬直設計幀"), Damage.Blockstun, 8);
+		TestEqual(TEXT("ID 1 的推拉距離"), Damage.HitPushX, -30.0f);
 		TestTrue(TEXT("Damage=0 仍是合法查表結果"), UTndaDamageReader::TryGetDamage(GameInstance.Get(), 2, Damage));
 		TestEqual(TEXT("ID 2 的扣血量為 0"), Damage.Damage, 0);
 		TestEqual(TEXT("Damage 為 0 的列仍可提供硬直"), Damage.Hitstun, 18);
+		TestEqual(TEXT("小數推拉距離"), Damage.HitPushX, 12.5f);
 		TestFalse(TEXT("不存在的 ID 查表失敗"), UTndaDamageReader::TryGetDamage(GameInstance.Get(), 3, Damage));
 		TestTrue(TEXT("查表失敗清空輸出"), Damage.Id == 0 && Damage.Damage == 0 && Damage.Title.IsEmpty());
 		TestFalse(TEXT("無效 GameInstance 查表失敗"), UTndaDamageReader::TryGetDamage(nullptr, 1, Damage));

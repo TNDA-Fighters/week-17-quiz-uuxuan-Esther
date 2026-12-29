@@ -15,7 +15,7 @@
 | 殘血危機 BGM | 5 | 未完成 | — |
 | HealthBar 受擊震動與低血量警示 | 5 | 未完成 | — |
 | 連段傷害遞減與破招獎勵 | 5 | 未完成 | — |
-| 命中推拉與鏡頭震動 | 5 | 未完成 | — |
+| 命中推拉與鏡頭震動 | 5 | 完成 | `hit-push-shake` |
 | 從主選單進入〈雙人對戰〉 | 10 | 完成 | `match-modes`、`versus-2p` |
 | 從主選單進入〈挑戰關卡〉：倒數加倍、半血開局 | 10 | 完成 | `match-modes`、`fast-timer-half-hp` |
 | 從主選單進入〈挑戰關卡〉：把鐵壁逼出場 | 10 | 完成 | `match-modes`、`iron-wall` |
@@ -96,6 +96,17 @@
 - **做法**：GameMode 保存雙方本回合累計傷害，回合開始歸 0；命中結算在扣血後通知 GameMode 計分。回合結果沿用第一版的純函式 `ApplyChallengeToRoundResult()`，時間到時改用雙方傷害決定勝負，所以能直接寫自動測試；一般模式時間到仍比 HP。
 - **畫面**：雙方血條正下方各顯示 `DAMAGE 數字`，只在挑戰 3 出現。數字隨 HUD 快照一起發布，改變才更新；C++ 用可選綁定（`BindWidgetOptional`），WBP 沒有這兩個元件也能執行。`WBP_BattleHUD` 的新元件以 unreal-mcp 加入並讀回確認。
 
+### 9. 命中推拉與鏡頭震動（`hit-push-shake`）
+
+- **來源**：Week 08 實作題。測驗專案（week-17 教材）的 Damage 表沒有 `HitPushX`、鏡頭也沒有震動通道，所以把我在 Week 08 作業（已驗收）的做法移植過來：`TryParseHitPushX` 嚴格解析、`InitHitPush／TickHitPush／EndHitPush` 平滑推拉、`FFightingCameraShake` 與「角色只遞增震動序號、鏡頭導演比對序號決定 Init／Tick／End」。
+- **資料**：`DamageTable.csv` 第 6 欄 `HitPushX`（cm，負值推遠、正值拉近），數值沿用 Week 08：輕擊 -30、右腳踢頭 20、第二攻擊 -30。DT_Damage 以 unreal-mcp 依 CSV 重新匯入並讀回確認。
+- **和 Week 08 不同的三個決定**（week-17 多了防禦、挑戰模式與 CameraShot 構圖）：
+  1. **一般命中都推，扣 0 也推**：Week 08 規定扣血 > 0 才推，但挑戰 2 鐵壁 CPU 不扣血、挑戰 3 對手 HP 為 0 時也不扣血，照舊規則就打不退；改成一般命中都推，鐵壁也能被打退，有助於「逼出場」。格擋不推。
+  2. **一般命中與格擋都震，不加資料欄**：Week 08 由招式 `CameraShot=Shake` 觸發，但 week-17 右腳踢頭的 CameraShot 已用於上半身特寫，同一招無法兩者兼得。
+  3. **振幅加大到 4 cm**：Week 08 驗收時我記錄 2 cm 不容易看出震動。
+- **配合 week-17 的細節**：推拉放在角色 Tick 開頭、記錄地面移動起點之前，不會被當成主動移動干擾攻擊位移的接觸協調；受擊者在越頂離地軌跡期間不推，避免和軌跡推進互相干擾；回合重設與 EndPlay 都會停止推拉。震動加在所有構圖混合與越頂 Yaw 鎖定之後。
+- **測試**：Damage 相關測試的內建 CSV 範例補第 6 欄，並新增 HitPushX 合法／非法格式測試；新增 `TndaFighter.Fighting.Camera.Shake`（未啟用為 0、不超過 4 cm、只沿左右、時間到結束、新命中從頭開始）。
+
 ## 實作過程
 
 ### 對 AI 的主要要求
@@ -119,6 +130,7 @@
 - 第 6 張（`face-opponent`）：自動測試（stage1 開啟狀態）DataTable 與 CommandLink 相關項目通過；錯位後出右腳踢頭、越頂，收招瞬間面向對手（Log `Facing snap … reason=AttackEnd`）；基本攻擊收招不瞬轉；被打斷不轉；越頂落地背對時出招第一幀面向對手（`reason=AttackStart`）；單人、雙人、挑戰各打一場無異常。
 - `landing-prediction`：自動測試 `Airborne.LandingPrediction`、`CommandLink.*` 通過；貼近、中距離越頂都從頭上越過並緊貼對手落地，沒有卡頓與跳開（`pushed=0`）；遠距離照原距離落在面前；越頂接踢擊照常；牆邊不穿牆；挑戰 2 越頂出場照常判出界。
 - `timed-hp-damage-score`：`ChallengeRules` 綠燈；挑戰 3 計時 30 秒、血條下方顯示 DAMAGE，其他模式時限不變且不顯示；命中後數字增加（Log `Damage score`），對手 HP 為 0 時打中也增加，格擋不增加；時間到傷害多者勝（Log `player_damage=` `cpu_damage=`）；出界平手；下一回合歸 0；一般單人／雙人時間到仍比 HP。
+- `hit-push-shake`：自動測試 `TndaFighter.DataTable`、`Fighting.Camera`、`CommandLink` 通過；輕擊、第二攻擊把對手推遠約 30 cm（Log `push=-30`），右腳踢頭拉近約 20 cm；牆邊停住不穿牆；命中與格擋時鏡頭短暫左右震動後回到原構圖，揮空不震；X 三段與越頂接踢擊照常；挑戰 2 鐵壁不扣血但被推退；雙人、挑戰 1、挑戰 3 回歸正常。
 
 ### 遇到的問題與解法
 
@@ -128,6 +140,7 @@
 - **限時血量戰：看起來「沒被打空也在回血」**：其實是回血途中又被打、站穩後從中間值繼續補滿。查 Log 確認每次回血都以 `hp=0` 開始，1P 與 CPU 規則相同，屬於設計行為，保留現狀。
 - **挑戰 1 第一回合血條仍是滿的**：從主選單進場時，GameMode 的開場初始化比角色自己的 BeginPlay 早，角色 BeginPlay 會把 HP 補滿，蓋掉剛設的半血；第二回合之後角色早已開場，所以正常。改為在 loading 揭幕（所有角色都已開場）時再套用一次，並讓 HUD 直接同步成半血。
 - **鐵壁推不出場**：場地牆在地面擋住推擠。先用 unreal-mcp 讀取關卡（只讀）確認牆與牆外地面的構造，再改為挑戰 2 執行期拆牆，見設計決定 5。
+- **新增鏡頭震動測試後建置失敗（C2666）**：測試裡用 `TestEqual` 比較 double 並帶容差，UE 5.8 有多個多載可用而產生歧義；改用 `TestTrue(FMath::IsNearlyZero(...))`。
 - **越頂落地壓到對手時卡一下再跳開**：教材原本的落地瞬移分開造成；改為空中預判落點（設計決定 7）。
 - **新增 CSV 欄位後 `DamageLookup` 測試失敗**：測試檔內建 Command CSV 範例仍是 12 欄，匯入失敗造成連鎖錯誤；第一次只補了 7 個檔、漏了 `TndaDamageTests.cpp`，補上後通過，並搜尋整個 Source 確認沒有遺漏。
 - **需要 PIE 的自動測試逾時**：`CommandLink.Handoff` 等測試要求 Editor 開著 stage1，在 entry 關卡執行會停在主選單而逾時；改開 stage1 重跑即正常。
@@ -153,7 +166,9 @@
 | 13 | `docs: landing-prediction plan 與 spec`（5ae2f07） | 越頂預判落點的需求與規格 |
 | 14 | `feat: landing-prediction 越頂預判落點`（717425c） | 預判縮放純函式與離地推進、落地 Log、自動測試、文件 |
 | 15 | `docs: timed-hp-damage-score plan 與 spec`（f9d1c08） | 限時血量戰改比累計傷害的需求與規格 |
-| 16 | （待填）`feat: timed-hp-damage-score 限時血量戰比累計傷害` | 挑戰 3 時限與計分、勝負改比傷害、HUD 傷害顯示（含 WBP_BattleHUD）、自動測試、文件 |
+| 16 | `feat: timed-hp-damage-score 限時血量戰比累計傷害`（6073833） | 挑戰 3 時限與計分、勝負改比傷害、HUD 傷害顯示（含 WBP_BattleHUD）、自動測試、文件 |
+| 17 | `docs: hit-push-shake plan 與 spec`（81cb278） | 命中推拉與鏡頭震動的需求與規格 |
+| 18 | （待填）`feat: hit-push-shake 命中推拉與鏡頭震動` | Damage 表 HitPushX、平滑推拉、鏡頭震動、DT_Damage 重新匯入、測試、文件 |
 
 ## 驗收項目
 
@@ -169,4 +184,5 @@
 | 挑戰 2 把鐵壁逼出場 | 通過 | CPU 免傷但有受擊反應；牆體移除後可把 CPU 推出擂台取勝；1P 出界判負；再來一局保留；回單人時牆與扣血恢復。 |
 | 收招轉向（開／關）與出招面對對手 | 通過 | 踢擊、越頂收招瞬轉；基本攻擊不瞬轉；被打斷不轉；起招第一幀面向對手；各模式回歸正常。 |
 | 越頂預判落點（手感改善） | 通過 | 貼近／中距離越頂不再卡頓跳開；遠距離、接招、牆邊、挑戰 2 出場均正常。 |
+| 命中推拉與鏡頭震動 | 通過 | 輕擊／第二攻擊推遠、踢擊拉近，0.15 秒平順完成、牆邊停住；命中與格擋都震動、揮空不震；連段與各模式正常。 |
 | 同一次 Standalone Game 完成全部流程 | 未測試 | 最後一張工單統一驗收。 |

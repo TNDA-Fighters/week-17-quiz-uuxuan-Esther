@@ -38,7 +38,13 @@
 
 `UpperBodyCloseUp` 的 C++ defaults 為臂長 `300–760 cm`、焦點高度 `70 cm`、淡入 `0.2 s`、淡出 `0.3 s`。Montage 自身 BlendOut 仍屬攻擊期間；完成 `OnMontageEnded` 後 request 才失效。所有淡出中的 adapter 每幀都重算雙方即時 Pose，正常距離也持續追蹤，因此移動、換邊與退場不會凍結在攻擊開始 Transform。暫停時 DeltaSeconds 為零，轉場權重保持不變。
 
-目前沒有 additive／Shake／AnimNotify 鏡頭通道；等第一個命中瞬間效果有明確需求時再獨立設計，不預留未使用的公開介面。
+### 命中震動（第十七週測驗 hit-push-shake，移植自 Week 08）
+
+角色在一般命中與格擋時各遞增一次 `CameraShakeEventSerial`（揮空與重複接觸不遞增），`AFightingCameraActor` 每幀把雙方序號放進 `FFightingCameraFrameInput`。Director 以「與上次觀察值不同」判斷新事件：有新事件就 `FFightingCameraShake::Init()`（同幀雙方都觸發只啟動一次，新命中從頭再震），否則 `Tick(DeltaSeconds)`；`Initialize()` 只記錄初始序號並 `End()`。震動在所有構圖混合與離地 Yaw 鎖定之後、`SanitizePose` 之前，以最終 `BoomRotation` 把相機本地右方向偏移加到 `FocusLocation`，每幀從原構圖重算、不累積、不回寫角色。
+
+公式 `Offset = A × (1 − t/T) × sin(2πft)`：A = 4 cm（Week 08 為 2 cm，驗收時不易看出而加大）、T = 0.15 秒、f = 20 Hz，只沿相機右方向。暫停時 DeltaSeconds 為 0，震動停在目前偏移。自動測試 `TndaFighter.Fighting.Camera.Shake`。
+
+目前沒有 additive／AnimNotify 鏡頭通道。
 
 ## 可調參數
 

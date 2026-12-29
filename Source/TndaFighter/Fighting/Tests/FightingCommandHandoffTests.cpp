@@ -72,9 +72,9 @@ bool FFightingCommandHandoffTest::RunTest(const FString& Parameters)
 	TSet<AActor*> OriginalActors;
 	for (TActorIterator<AActor> It(World); It; ++It) { OriginalActors.Add(*It); }
 	UGameInstance* OriginalGameInstance = World->GetGameInstance();
-	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("1,Start,X,AM_Attack_01,1,0,None,1,hand_r,pelvis,3,\n")
-		TEXT("3,Next,Y,AM_Attack_02,1,0,None,3,hand_l,pelvis,,\n");
+	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("1,Start,X,AM_Attack_01,1,0,None,1,hand_r,pelvis,3,,\n")
+		TEXT("3,Next,Y,AM_Attack_02,1,0,None,3,hand_l,pelvis,,,\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week08Handoff.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	FFileHelper::SaveStringToFile(Csv, *SourcePath);

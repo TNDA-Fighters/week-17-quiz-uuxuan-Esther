@@ -128,9 +128,9 @@ namespace
 
 void TndaCommandValidation::ValidateSource(const UDataTable* Table, TArray<FString>& OutErrors)
 {
-	// 來源可讀、ImportKeyField、引號語法、表頭與 ID 唯一性由各表共用流程處理；這裡只定義 Command 十二欄契約，
+	// 來源可讀、ImportKeyField、引號語法、表頭與 ID 唯一性由各表共用流程處理；這裡只定義 Command 十三欄契約，
 	// 以及 ID 以外需要看原文的數值欄。Hitbox／Hurtboxes 是字串欄，匯入不會遺失原文，交由 Prepare 從 Row 檢查。
-	const TArray<FString> Columns = { TEXT("ID"), TEXT("Title"), TEXT("Keys"), TEXT("Montage"), TEXT("PlayRate"), TEXT("Priority"), TEXT("CameraShot"), TEXT("Damage"), TEXT("Hitbox"), TEXT("Hurtboxes"), TEXT("Link"), TEXT("Opener") };
+	const TArray<FString> Columns = { TEXT("ID"), TEXT("Title"), TEXT("Keys"), TEXT("Montage"), TEXT("PlayRate"), TEXT("Priority"), TEXT("CameraShot"), TEXT("Damage"), TEXT("Hitbox"), TEXT("Hurtboxes"), TEXT("Link"), TEXT("Opener"), TEXT("FaceOpponentOnEnd") };
 	TndaDataTableValidation::ValidateCsvSource(Table, Columns,
 		[](const TArray<const TCHAR*>& Cells, const TFunctionRef<void(const TCHAR*, const FString&)>& Error)
 		{

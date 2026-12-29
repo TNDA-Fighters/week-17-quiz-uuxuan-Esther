@@ -57,10 +57,10 @@ bool FFightingCpuComboChainTest::RunTest(const FString& Parameters)
 	TSet<AActor*> OriginalActors;
 	for (TActorIterator<AActor> It(World); It; ++It) { OriginalActors.Add(*It); }
 	UGameInstance* OriginalGameInstance = World->GetGameInstance();
-	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,pelvis,4,\n")
-		TEXT("4,連段二段,X,AM_Attack_02,1,0,None,3,hand_l,pelvis,5,FALSE\n")
-		TEXT("5,連段三段,X,AM_Attack_01,1,0,None,1,hand_r,pelvis,,FALSE\n");
+	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,pelvis,4,,\n")
+		TEXT("4,連段二段,X,AM_Attack_02,1,0,None,3,hand_l,pelvis,5,FALSE,\n")
+		TEXT("5,連段三段,X,AM_Attack_01,1,0,None,1,hand_r,pelvis,,FALSE,\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week11CpuChain.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	FFileHelper::SaveStringToFile(Csv, *SourcePath);

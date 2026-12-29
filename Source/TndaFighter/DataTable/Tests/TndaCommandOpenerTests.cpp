@@ -32,12 +32,21 @@ bool FTndaCommandOpenerTest::RunTest(const FString& Parameters)
 	{
 		TestFalse(*FString::Printf(TEXT("拒絕非法 Opener '%s'"), Invalid), TndaCommandData::ParseOpener(Invalid, bOpener));
 	}
+	// 收招轉向欄：預設關閉，只有明確 TRUE 才開；規則與 Opener 同樣嚴格區分大小寫。
+	bool bFace = true;
+	TestTrue(TEXT("空白 FaceOpponentOnEnd 合法"), TndaCommandData::ParseFaceOpponentOnEnd(TEXT(""), bFace) && !bFace);
+	TestTrue(TEXT("FALSE 合法且關閉"), TndaCommandData::ParseFaceOpponentOnEnd(TEXT(" FALSE "), bFace) && !bFace);
+	TestTrue(TEXT("TRUE 合法且開啟"), TndaCommandData::ParseFaceOpponentOnEnd(TEXT("TRUE"), bFace) && bFace);
+	for (const TCHAR* Invalid : { TEXT("true"), TEXT("1"), TEXT("YES"), TEXT("TRUE,") })
+	{
+		TestFalse(*FString::Printf(TEXT("拒絕非法 FaceOpponentOnEnd '%s'"), Invalid), TndaCommandData::ParseFaceOpponentOnEnd(Invalid, bFace));
+	}
 
-	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,head,\"4,3\",\n")
-		TEXT("3,第二攻擊,Y,AM_Attack_02,1,0,None,3,hand_l,head,,TRUE\n")
-		TEXT("4,連段二段,X,AM_Attack_02,1,100,None,3,hand_l,head,5,FALSE\n")
-		TEXT("5,連段三段,X,AM_Attack_01,1,100,None,1,hand_r,head,,FALSE\n");
+	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,head,\"4,3\",,\n")
+		TEXT("3,第二攻擊,Y,AM_Attack_02,1,0,None,3,hand_l,head,,TRUE,TRUE\n")
+		TEXT("4,連段二段,X,AM_Attack_02,1,100,None,3,hand_l,head,5,FALSE,\n")
+		TEXT("5,連段三段,X,AM_Attack_01,1,100,None,1,hand_r,head,,FALSE,\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week11Opener.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	if (!TestTrue(TEXT("建立隔離來源"), FFileHelper::SaveStringToFile(Csv, *SourcePath))) { return false; }
@@ -46,7 +55,7 @@ bool FTndaCommandOpenerTest::RunTest(const FString& Parameters)
 	Table->RowStruct = FTndaCommandRow::StaticStruct();
 	Table->ImportKeyField = TEXT("ID");
 	Table->AssetImportData->Update(SourcePath);
-	if (!TestEqual(TEXT("十二欄原生匯入成功"), Table->CreateTableFromCSVString(Csv).Num(), 0)) { return false; }
+	if (!TestEqual(TEXT("十三欄原生匯入成功"), Table->CreateTableFromCSVString(Csv).Num(), 0)) { return false; }
 	TStrongObjectPtr<UTndaCommandReader> Reader(NewObject<UTndaCommandReader>());
 	TArray<FString> Errors;
 	TestTrue(TEXT("三段連段資料合法"), Reader->Prepare(Table.Get(), Errors));
@@ -70,6 +79,8 @@ bool FTndaCommandOpenerTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("ID 4 沒有起手資格"), Next.bOpener);
 		TestTrue(TEXT("ID 1 窗口內按 Y 仍接 ID 3"), UTndaCommandReader::TrySelectLinkedCommand(GameInstance.Get(), TEXT("Y"), {}, Current.Link, Next));
 		TestEqual(TEXT("X→Y 分支保留"), Next.Id, 3);
+		TestTrue(TEXT("ID 3 讀到 FaceOpponentOnEnd=TRUE"), Next.bFaceOpponentOnEnd);
+		TestFalse(TEXT("ID 1 留空為關閉"), Current.bFaceOpponentOnEnd);
 		TestTrue(TEXT("ID 4 接 ID 5"), UTndaCommandReader::TrySelectLinkedCommand(GameInstance.Get(), TEXT("X"), {}, TArray<int32>{5}, Next));
 		TestEqual(TEXT("第三段是 ID 5"), Next.Id, 5);
 		TestTrue(TEXT("ID 5 沒有後續"), Next.Link.IsEmpty());
@@ -111,6 +122,13 @@ bool FTndaCommandOpenerTest::RunTest(const FString& Parameters)
 	Errors.Reset();
 	TestFalse(TEXT("非法 Opener 使整表失敗"), Reader->Prepare(Table.Get(), Errors));
 	TestTrue(TEXT("錯誤定位 Opener 欄"), Errors.ContainsByPredicate([](const FString& Error) { return Error.Contains(TEXT("Field=Opener:")); }));
+	Table->AddRow(TEXT("5"), Third);
+	FTndaCommandRow BrokenFace = Third;
+	BrokenFace.FaceOpponentOnEnd = TEXT("yes");
+	Table->AddRow(TEXT("5"), BrokenFace);
+	Errors.Reset();
+	TestFalse(TEXT("非法 FaceOpponentOnEnd 使整表失敗"), Reader->Prepare(Table.Get(), Errors));
+	TestTrue(TEXT("錯誤定位 FaceOpponentOnEnd 欄"), Errors.ContainsByPredicate([](const FString& Error) { return Error.Contains(TEXT("Field=FaceOpponentOnEnd:")); }));
 	Table->AddRow(TEXT("5"), Third);
 
 	// 孤立的非起手招式永遠無法使用，但屬於作者編輯中的暫態，只警告不阻擋匯入。

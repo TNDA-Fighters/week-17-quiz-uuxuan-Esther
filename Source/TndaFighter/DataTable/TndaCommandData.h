@@ -59,6 +59,11 @@ struct TNDAFIGHTER_API FTndaCommandRow : public FTableRowBase
 	 * 以字串保存原文而非 bool，因原生匯入會把空白或非法文字靜默轉成預設值，無法區分「未填」與「填錯」。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Command")
 	FString Opener;
+
+	/** 收招轉向（第 13 欄）：空白或 FALSE 為關閉、TRUE 為自然收招時瞬間轉向對手；其他文字整表拒絕。
+	 * 與 Opener 相同以字串保存原文，才能分辨「未填」與「填錯」。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Command")
+	FString FaceOpponentOnEnd;
 };
 
 /** 整理後的單招資料副本；角色只持有選中結果，不依賴原始 Row 或匯入器。 */
@@ -122,6 +127,10 @@ struct TNDAFIGHTER_API FTndaCommand
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Command")
 	bool bNoDamage = false;
 
+	/** 自然收招時是否瞬間轉向對手；預設 false。角色在起招時保存，收招清除招式資料前使用。 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Command")
+	bool bFaceOpponentOnEnd = false;
+
 	/** 單一攻擊語意，僅 X 或 Y。 */
 	UPROPERTY()
 	FName Attack;
@@ -159,4 +168,7 @@ namespace TndaCommandData
 
 	/** 解析 Opener；裁切前後空白後，空白與 TRUE 為可起手、FALSE 為不可，區分大小寫，其他文字失敗並輸出 false。 */
 	TNDAFIGHTER_API bool ParseOpener(const FString& Text, bool& bOutOpener);
+
+	/** 解析 FaceOpponentOnEnd；裁切前後空白後，空白與 FALSE 為關閉、TRUE 為開啟，區分大小寫，其他文字失敗並輸出 false。 */
+	TNDAFIGHTER_API bool ParseFaceOpponentOnEnd(const FString& Text, bool& bOutFace);
 }

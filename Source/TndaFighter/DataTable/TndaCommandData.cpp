@@ -190,3 +190,13 @@ bool TndaCommandData::ParseOpener(const FString& Text, bool& bOutOpener)
 	bOutOpener = false;
 	return false;
 }
+
+bool TndaCommandData::ParseFaceOpponentOnEnd(const FString& Text, bool& bOutFace)
+{
+	const FString Token = Text.TrimStartAndEnd();
+	// 預設關閉：空白代表沿用既有收招行為，只有明確寫 TRUE 的招式才瞬間轉向。
+	bOutFace = Token.Equals(TEXT("TRUE"), ESearchCase::CaseSensitive);
+	if (bOutFace || Token.IsEmpty() || Token.Equals(TEXT("FALSE"), ESearchCase::CaseSensitive)) { return true; }
+	bOutFace = false;
+	return false;
+}

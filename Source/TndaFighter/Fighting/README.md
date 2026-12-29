@@ -140,3 +140,9 @@ GameMode Class Defaults 的 `Round Duration Seconds` 預設 60 遊戲秒，每�
 ## 雙人對戰（第十七週實作測驗）
 
 主選單〈雙人對戰〉進場時，CPU 角色改由 2P 鍵盤操作（← → ↑ ↓、小鍵盤 1／2），1P 只用 WASD；細節見 [Match 文件](Docs/Match.md)。
+
+## 收招轉向與出招面對對手（第十七週實作測驗）
+
+- 出招時一定要面對對手：`StartAttack` 成功時（待機起手與連段交接）呼叫 `SnapFacingToOpponent()`，以當下雙方位置把 Yaw 直接轉向對手。原本只有越頂交接才瞬轉（ADR-0009），已併入這條規則。
+- 收招時可設定是否瞬間轉向對手：CommandTable 的 `FaceOpponentOnEnd` 在起招時保存為 `bFaceOpponentOnEndThisAttack`；`FinishAttack` 在 `ReleaseAttackPlayback` 清除本招資料前判斷，只有自然收招（非強制清理、非取消、未被受擊打斷）且設定為 TRUE 時瞬轉。關閉時回到一般地面狀態後仍依 `FacingInterpolationSpeed` 慢慢轉向，屬正常現象。
+- 兩者都記 Log `Facing snap: actor=… reason=AttackStart|AttackHandoff|AttackEnd yaw=… from=…`。

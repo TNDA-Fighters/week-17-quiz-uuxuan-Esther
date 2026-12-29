@@ -25,8 +25,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 /** 用隔離來源與暫態 Montage 驗證完整錯誤矩陣，絕不覆寫正式 CSV 或動畫資產。 */
 bool FTndaCommandValidationTest::RunTest(const FString& Parameters)
 {
-	const FString Header = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n");
-	const FString ValidRow = TEXT("1,測試,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis\",,\n");
+	const FString Header = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n");
+	const FString ValidRow = TEXT("1,測試,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis\",,,\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week06Validation.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	ON_SCOPE_EXIT { IFileManager::Get().Delete(*SourcePath); };
@@ -56,7 +56,7 @@ bool FTndaCommandValidationTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("試算表保持 CSV 開啟時仍可準備整表"), Reader->Prepare(Table.Get(), SharedErrors));
 		TestTrue(TEXT("共享讀取不得誤報 Source 錯誤"), SharedErrors.IsEmpty());
 	}
-	TestTrue(TEXT("寫入共享讀取的非法欄位案例"), FFileHelper::SaveStringToFile(Header + TEXT("1,測試,X,AM_Attack_01,1,bad,None,1,hand_r,head,,\n"), *SourcePath));
+	TestTrue(TEXT("寫入共享讀取的非法欄位案例"), FFileHelper::SaveStringToFile(Header + TEXT("1,測試,X,AM_Attack_01,1,bad,None,1,hand_r,head,,,\n"), *SourcePath));
 	{
 		TUniquePtr<IFileHandle> Spreadsheet(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*SourcePath, true, true));
 		if (!TestNotNull(TEXT("非法內容案例保持 CSV 開啟"), Spreadsheet.Get())) { return false; }
@@ -65,34 +65,34 @@ bool FTndaCommandValidationTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("錯誤定位 Priority 而非 Source"), HasField(SharedErrors, TEXT("Priority")) && !HasField(SharedErrors, TEXT("Source")));
 	}
 	CheckSource(TEXT("ID,Title\n1,測試\n"), TEXT("Header"));
-	CheckSource(TEXT("id,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n") + ValidRow, TEXT("ID"));
+	CheckSource(TEXT("id,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n") + ValidRow, TEXT("ID"));
 	CheckSource(TEXT("ID,Title,Keys,Montage,PlayRate,Priority\n1,測試,X,AM_Attack_01,1,0\n"), TEXT("Header"));
 	CheckSource(Header + TEXT("1,少欄,X,AM_Attack_01,1,0,None,1,hand_r\n"), TEXT("CSV"));
-	CheckSource(Header + TEXT("1,\"未閉合,X,AM_Attack_01,1,0,None,1,hand_r,head,,\n"), TEXT("CSV"));
+	CheckSource(Header + TEXT("1,\"未閉合,X,AM_Attack_01,1,0,None,1,hand_r,head,,,\n"), TEXT("CSV"));
 	CheckSource(Header + ValidRow + ValidRow, TEXT("ID"));
 	for (const TCHAR* Id : { TEXT("01"), TEXT("+1"), TEXT("1abc"), TEXT("2147483648"), TEXT("-2147483649") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("%s,測試,X,AM_Attack_01,1,0,None,1,hand_r,head,,\n"), Id), TEXT("ID"));
+		CheckSource(Header + FString::Printf(TEXT("%s,測試,X,AM_Attack_01,1,0,None,1,hand_r,head,,,\n"), Id), TEXT("ID"));
 	}
 	for (const TCHAR* Priority : { TEXT("1abc"), TEXT("2147483648"), TEXT("-2147483649"), TEXT("") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,1,%s,None,1,hand_r,head,,\n"), Priority), TEXT("Priority"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,1,%s,None,1,hand_r,head,,,\n"), Priority), TEXT("Priority"));
 	}
 	for (const TCHAR* Rate : { TEXT("0"), TEXT("-1"), TEXT("nan"), TEXT("inf"), TEXT("1abc"), TEXT("1e"), TEXT("1e1000"), TEXT("1e-1000"), TEXT("") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,%s,0,None,1,hand_r,head,,\n"), Rate), TEXT("PlayRate"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,%s,0,None,1,hand_r,head,,,\n"), Rate), TEXT("PlayRate"));
 	}
 	for (const TCHAR* CameraShot : { TEXT("none"), TEXT(" UpperBodyCloseUp"), TEXT("上半身特寫"), TEXT("ECombatCameraShot_MAX"), TEXT("UnknownShot"), TEXT("") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,1,0,%s,1,hand_r,head,,\n"), CameraShot), TEXT("CameraShot"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,1,0,%s,1,hand_r,head,,,\n"), CameraShot), TEXT("CameraShot"));
 	}
 	// Damage 是 ID 參照，原文必須是標準 int32；原生匯入會把非法文字靜默轉成 0，所以只能從來源抓。
 	for (const TCHAR* Damage : { TEXT("01"), TEXT("+1"), TEXT("1abc"), TEXT("2147483648"), TEXT("") })
 	{
-		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,1,0,None,%s,hand_r,head,,\n"), Damage), TEXT("Damage"));
+		CheckSource(Header + FString::Printf(TEXT("1,測試,X,AM_Attack_01,1,0,None,%s,hand_r,head,,,\n"), Damage), TEXT("Damage"));
 	}
 	// 無傷害招式：Hitbox 與 Hurtboxes 同時留空時 Damage 也必須留空；只留空一部分仍依原欄位規則報錯（上方 Damage 空白案例）。
-	CheckSource(Header + TEXT("1,越頂,\"6,Y\",AM_Attack_01,1,0,None,1,,,,\n"), TEXT("Damage"));
+	CheckSource(Header + TEXT("1,越頂,\"6,Y\",AM_Attack_01,1,0,None,1,,,,,\n"), TEXT("Damage"));
 	const auto PrepareCsv = [&](const FString& Csv, TArray<FString>& OutErrors)
 	{
 		TestTrue(TEXT("寫入隔離的 CSV 案例"), FFileHelper::SaveStringToFile(Csv, *SourcePath));
@@ -103,7 +103,7 @@ bool FTndaCommandValidationTest::RunTest(const FString& Parameters)
 	{
 		// 三欄一起留空的列本身合法；此處借用有 Damage Notify 的正式 Montage，所以只應在 Notify 種類不符時失敗。
 		TArray<FString> NoDamageErrors;
-		TestFalse(TEXT("無傷害列搭配有傷害 Montage 拒絕"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_Attack_01,1,0,None,,,,,\n"), NoDamageErrors));
+		TestFalse(TEXT("無傷害列搭配有傷害 Montage 拒絕"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_Attack_01,1,0,None,,,,,,\n"), NoDamageErrors));
 		TestTrue(TEXT("Notify 種類不符定位 Notify"), HasField(NoDamageErrors, TEXT("Notify")));
 		TestFalse(TEXT("三欄同時留空不誤報 Damage"), HasField(NoDamageErrors, TEXT("Damage")));
 		TestFalse(TEXT("三欄同時留空不誤報 Hitbox"), HasField(NoDamageErrors, TEXT("Hitbox")));
@@ -111,12 +111,12 @@ bool FTndaCommandValidationTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("空 Link 不誤報"), HasField(NoDamageErrors, TEXT("Link")));
 		// 無傷害招式可填 Link（ADR-0009），但列的 Link 與 Montage 的三種 CommandLink Notify 必須同時有或同時無；
 		// 正式 AM_CrossOver 帶三個標記，所以填 Link=2 合法、留空反而拒絕。
-		TestTrue(TEXT("無傷害招式填 Link 且 Montage 帶標記合法"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_CrossOver,1,0,None,,,,2,\n2,測試,X,AM_Attack_02,1,0,None,1,hand_r,head,,\n"), NoDamageErrors));
+		TestTrue(TEXT("無傷害招式填 Link 且 Montage 帶標記合法"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_CrossOver,1,0,None,,,,2,,\n2,測試,X,AM_Attack_02,1,0,None,1,hand_r,head,,,\n"), NoDamageErrors));
 		TestTrue(TEXT("合法組合不列錯"), NoDamageErrors.IsEmpty());
-		TestFalse(TEXT("Montage 帶標記但列 Link 留空拒絕"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_CrossOver,1,0,None,,,,,\n2,測試,X,AM_Attack_02,1,0,None,1,hand_r,head,,\n"), NoDamageErrors));
+		TestFalse(TEXT("Montage 帶標記但列 Link 留空拒絕"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_CrossOver,1,0,None,,,,,,\n2,測試,X,AM_Attack_02,1,0,None,1,hand_r,head,,,\n"), NoDamageErrors));
 		TestTrue(TEXT("標記與列不一致定位 Link"), HasField(NoDamageErrors, TEXT("Link")));
 		// 無傷害招式只能起手：其他招式的 Link 指向它也必須拒絕（不同 Montage、不成環，只剩這條規則會擋）。
-		TestFalse(TEXT("有傷害招式接入無傷害招式拒絕"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_Attack_01,1,0,None,,,,,\n2,測試,X,AM_Attack_02,1,0,None,1,hand_r,head,1,\n"), NoDamageErrors));
+		TestFalse(TEXT("有傷害招式接入無傷害招式拒絕"), PrepareCsv(Header + TEXT("1,越頂,\"6,Y\",AM_Attack_01,1,0,None,,,,,,\n2,測試,X,AM_Attack_02,1,0,None,1,hand_r,head,1,,\n"), NoDamageErrors));
 		TestTrue(TEXT("接入無傷害招式定位 Link"), NoDamageErrors.ContainsByPredicate([](const FString& Error) { return Error.StartsWith(TEXT("Row=2 Field=Link")); }));
 		Table->CreateTableFromCSVString(Header + ValidRow);
 	}

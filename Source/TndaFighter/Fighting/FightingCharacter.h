@@ -1074,6 +1074,10 @@ private:
 
 	/** 在一般地面狀態寫入 Actor Yaw；第一次有效面向立即套用，之後依設定速度插值。 */
 	void UpdateFacing(float DeltaSeconds);
+	/** 依當下雙方位置把 Yaw 直接轉向對手（出招第一幀、設定開啟的自然收招）；無有效對手方向時不動。Reason 只供 Log。 */
+	void SnapFacingToOpponent(const TCHAR* Reason);
+	/** 起招時保存的本招 FaceOpponentOnEnd；ReleaseAttackPlayback 清除，供自然收招判斷。 */
+	bool bFaceOpponentOnEndThisAttack = false;
 	/** 挑戰 3「限時血量戰」：可行動時推進待回滿的生命值；非挑戰或未歸零時不做任何事。 */
 	void UpdateChallengeRefill(float DeltaSeconds);
 

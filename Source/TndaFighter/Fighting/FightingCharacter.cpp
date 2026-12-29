@@ -2471,6 +2471,10 @@ bool AFightingCharacter::StartAttack(FName Command, FTndaCommand Selected, bool 
 	AttackInstanceId = Instance->GetInstanceID();
 	CurrentCommand = Command;
 	CurrentAttack = MoveTemp(Selected);
+	// 收招轉向設定在起招時保存：正常收招會先清除 CurrentAttack，收招當下已讀不到本招資料。
+	bFaceOpponentOnEndThisAttack = CurrentAttack.bFaceOpponentOnEnd;
+	// 出招時一定要面對對手：待機起手與連段交接都在第一幀瞬轉，不沿用攻擊前（或越頂落地後）的舊面向。
+	SnapFacingToOpponent(bHandoff ? TEXT("AttackHandoff") : TEXT("AttackStart"));
 	// 6. 攻擊序列代表整組連招：普通起手才換號，交接沿用，讓 CPU 能追蹤同一組是否收尾。
 	// 零保留給「沒有有效攻擊」，溢位後也必須跳過。
 	if (!bHandoff)
@@ -2672,24 +2676,11 @@ bool AFightingCharacter::ConsumeCommandBuffer()
 	ClearCommandBuffer(TEXT("Consumed"));
 	FTndaCommand Selected;
 	const int32 SourceId = CurrentAttack.Id;
-	// StartAttack 會換掉 AttackTiming；本招是否為越頂要在交接前記下。
-	const bool bFaceOpponentOnHandoff = RequiresCrossedGate();
+	// 交接成功時 StartAttack 會依「出招時一定要面對對手」瞬轉朝向對手（原本只有越頂交接才轉，已併入）。
 	const bool bStarted = UTndaCommandReader::TrySelectLinkedCommand(GetGameInstance(), Command, Directions, CurrentAttack.Link, Selected)
 		&& StartAttack(Command, MoveTemp(Selected), true);
 	UE_LOG(LogTndaFighter, Verbose, TEXT("Command link consumed: actor=%s from=%d attack=%s started=%d current=%d"),
 		*GetName(), SourceId, *Command.ToString(), bStarted, CurrentAttack.Id);
-	if (bStarted && bFaceOpponentOnHandoff)
-	{
-		// 攻擊期間面向凍結，越頂落地時仍是起跳面向，接出的招會背對對手；只在由越頂交接的這一刻以當下位置瞬轉朝向對手（ADR-0009）。
-		// 其他連招交接與越頂單獨收招不轉。不用 DesiredFacingYaw：它在本 Tick 稍後才更新，此時還是分開前的值。
-		FVector Direction;
-		if (TryGetCurrentOpponentDirection(Direction))
-		{
-			const FRotator Current = GetActorRotation();
-			SetActorRotation(FRotator(Current.Pitch, Direction.Rotation().Yaw, Current.Roll));
-			UE_LOG(LogTndaFighter, Verbose, TEXT("Command link facing: actor=%s from=%d yaw=%.1f"), *GetName(), SourceId, Direction.Rotation().Yaw);
-		}
-	}
 	return bStarted;
 }
 
@@ -2950,7 +2941,11 @@ void AFightingCharacter::ReleaseReactionPlayback(bool bStopPlayback)
 
 void AFightingCharacter::FinishAttack(bool bStopPlayback)
 {
+	// 收招轉向只在「自然收招」：非強制清理（bStopPlayback）、非取消（bAttackInterrupted）、仍在攻擊中（受擊會先轉入硬直）。
+	// 必須在 ReleaseAttackPlayback 清掉本招資料與保存值之前判斷。
+	const bool bFaceOnNaturalEnd = !bStopPlayback && !bAttackInterrupted && IsAttacking() && bFaceOpponentOnEndThisAttack;
 	ReleaseAttackPlayback(bStopPlayback);
+	if (bFaceOnNaturalEnd) { SnapFacingToOpponent(TEXT("AttackEnd")); }
 	// 只在仍是 Attacking 時離開；被命中打斷的攻擊由 BeginStun 直接轉入硬直，不經這裡。
 	// 正常收尾時對手已擊倒就進 Victory（等本招完整收尾的勝方），否則依當下意圖一次轉到 Neutral 或 Defending；
 	// EndPlay 清理時對手與輸入可能已失效，一律回 Neutral。
@@ -2982,6 +2977,7 @@ void AFightingCharacter::ReleaseAttackPlayback(bool bStopPlayback)
 	AttackInstanceId = INDEX_NONE;
 	CurrentCommand = NAME_None;
 	CurrentAttack = FTndaCommand();
+	bFaceOpponentOnEndThisAttack = false;
 	ResetContinuousHitDetection();
 	PendingAttackStopPosition.Reset();
 	PendingAttackEndPosition.Reset();
@@ -3475,6 +3471,17 @@ void AFightingCharacter::RefreshOpponentDirection()
 		DesiredFacingYaw = LastValidOpponentDirection.Rotation().Yaw;
 		bHasDesiredFacingYaw = true;
 	}
+}
+
+void AFightingCharacter::SnapFacingToOpponent(const TCHAR* Reason)
+{
+	// 以當下雙方位置計算（不用 DesiredFacingYaw：它在本 Tick 稍後才更新）；只改 Yaw，保留 Pitch／Roll。
+	FVector Direction;
+	if (!TryGetCurrentOpponentDirection(Direction)) { return; }
+	const FRotator Current = GetActorRotation();
+	const float Yaw = Direction.Rotation().Yaw;
+	SetActorRotation(FRotator(Current.Pitch, Yaw, Current.Roll));
+	UE_LOG(LogTndaFighter, Log, TEXT("Facing snap: actor=%s reason=%s yaw=%.1f from=%.1f"), *GetName(), Reason, Yaw, Current.Yaw);
 }
 
 void AFightingCharacter::UpdateFacing(float DeltaSeconds)

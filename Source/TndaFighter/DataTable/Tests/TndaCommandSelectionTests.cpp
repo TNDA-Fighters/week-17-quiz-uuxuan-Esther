@@ -25,12 +25,12 @@ bool FTndaCommandSelectionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("整理後招式 CameraShot 預設為 None"), FTndaCommand().CameraShot, ECombatCameraShot::None);
 
 	// 本測試只登記 Command，不登記 Damage，因此不觸發跨表檢查；Damage／Hitbox／Hurtboxes 只需通過單表格式。
-	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("10,前方,\"6,X\",AM_Attack_01,1,0,None,2,hand_r,\"head,pelvis\",,\n")
-		TEXT("2,上方,\"8,X\",AM_Attack_02,0.75,0,None,1,foot_r,\"head,pelvis,calf_l,calf_r\",,\n")
-		TEXT("1,優先單鍵,X,AM_Attack_03,1,10,None,1,hand_l,head,,\n")
-		TEXT("20,第二攻擊,Y,AM_Attack_02,1,0,UpperBodyCloseUp,3,hand_l,\"head,pelvis,calf_l,calf_r\",,\n")
-		TEXT("30,重複單鍵,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis,calf_l,calf_r\",,\n");
+	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("10,前方,\"6,X\",AM_Attack_01,1,0,None,2,hand_r,\"head,pelvis\",,,\n")
+		TEXT("2,上方,\"8,X\",AM_Attack_02,0.75,0,None,1,foot_r,\"head,pelvis,calf_l,calf_r\",,,\n")
+		TEXT("1,優先單鍵,X,AM_Attack_03,1,10,None,1,hand_l,head,,,\n")
+		TEXT("20,第二攻擊,Y,AM_Attack_02,1,0,UpperBodyCloseUp,3,hand_l,\"head,pelvis,calf_l,calf_r\",,,\n")
+		TEXT("30,重複單鍵,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis,calf_l,calf_r\",,,\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week06Selection.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	if (!TestTrue(TEXT("建立隔離的正式來源格式 fixture"), FFileHelper::SaveStringToFile(Csv, *SourcePath)))
@@ -121,9 +121,9 @@ bool FTndaCommandSelectionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("舊資料副本倍率不變"), Before.PlayRate, 0.75f);
 	TestEqual(TEXT("舊資料副本 ID 不變"), Before.Id, 2);
 	TestEqual(TEXT("舊資料副本 CameraShot 不變"), Before.CameraShot, ECombatCameraShot::None);
-	const FString Reordered = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("2,上方,\"8,X\",AM_Attack_03,1.5,0,UpperBodyCloseUp,1,foot_r,\"head,pelvis,calf_l,calf_r\",,\n")
-		TEXT("10,前方,\"6,X\",AM_Attack_01,1,0,None,2,hand_r,\"head,pelvis\",,\n");
+	const FString Reordered = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("2,上方,\"8,X\",AM_Attack_03,1.5,0,UpperBodyCloseUp,1,foot_r,\"head,pelvis,calf_l,calf_r\",,,\n")
+		TEXT("10,前方,\"6,X\",AM_Attack_01,1,0,None,2,hand_r,\"head,pelvis\",,,\n");
 	TestTrue(TEXT("更新隔離來源"), FFileHelper::SaveStringToFile(Reordered, *SourcePath));
 	TestEqual(TEXT("重排列序的原生匯入成功"), Table->CreateTableFromCSVString(Reordered).Num(), 0);
 	Select(TEXT("X"), {6, 8}, 2);

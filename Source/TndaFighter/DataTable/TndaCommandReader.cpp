@@ -57,15 +57,18 @@ bool UTndaCommandReader::Prepare(const UDataTable* Table, TArray<FString>& OutEr
 		const bool bLinkValid = TndaCommandData::ParseLinks(Row.Link, Command.Link);
 		// 起手資格決定待機時會不會選到連段步驟；非法文字若默默視為可起手，第二段就可能從待機直接出招。
 		const bool bOpenerValid = TndaCommandData::ParseOpener(Row.Opener, Command.bOpener);
+		// 收招轉向同樣不能把錯字默默當成關閉，否則作者以為設定了卻看不到效果。
+		const bool bFaceValid = TndaCommandData::ParseFaceOpponentOnEnd(Row.FaceOpponentOnEnd, Command.bFaceOpponentOnEnd);
 		// 非 Editor 仍需確保整理與播放必備資料有效；Title、CSV 原文及 Montage 結構等詳細檢查只在 Editor 執行。
 		const bool bRateValid = FMath::IsFinite(Row.PlayRate) && Row.PlayRate > 0.0f;
-		const bool bRowValid = bIdValid && bKeysValid && IsValid(Command.Montage) && bRateValid && bHitboxValid && bHurtboxesValid && bLinkValid && bOpenerValid;
+		const bool bRowValid = bIdValid && bKeysValid && IsValid(Command.Montage) && bRateValid && bHitboxValid && bHurtboxesValid && bLinkValid && bOpenerValid && bFaceValid;
 		bAllPrepared &= bRowValid;
 		if (!bLinkValid)
 		{
 			OutErrors.Add(FString::Printf(TEXT("Row=%s Field=Link: 必須是無重複、無空 token 的標準 int32 ID 清單，或空整欄。"), *Pair.Key.ToString()));
 		}
 		if (!bOpenerValid) { OutErrors.Add(FString::Printf(TEXT("Row=%s Field=Opener: 只接受空白、TRUE 或 FALSE（區分大小寫）。"), *Pair.Key.ToString())); }
+		if (!bFaceValid) { OutErrors.Add(FString::Printf(TEXT("Row=%s Field=FaceOpponentOnEnd: 只接受空白、TRUE 或 FALSE（區分大小寫）。"), *Pair.Key.ToString())); }
 #if !WITH_EDITOR
 		// 打包版也需拒絕無法安全推導傷害與接招邊界的 Montage。
 		if (Command.Montage) { bAllPrepared &= TndaCommandValidation::ValidateTiming(Command.Montage, Pair.Key, Command.bNoDamage, !Command.Link.IsEmpty(), OutErrors); }

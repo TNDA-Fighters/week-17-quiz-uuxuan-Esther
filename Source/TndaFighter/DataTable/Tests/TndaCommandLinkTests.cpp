@@ -22,11 +22,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 /** 以隔離的十二欄 CSV 經正式 Reader 檢查合法清單與整表連接；保留既有 CameraShot，不修改正式來源或資產。 */
 bool FTndaCommandLinkTest::RunTest(const FString& Parameters)
 {
-	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("1,起手,X,AM_Attack_01,1,0,None,1,hand_r,head,\" 3 , 2 \",\n")
-		TEXT("2,方向,\"6,Y\",AM_Attack_03,1,0,None,1,foot_r,head,,\n")
-		TEXT("3,後續,Y,AM_Attack_02,1,0,None,1,hand_l,head,,\n")
-		TEXT("4,集合外優先,Y,AM_Attack_03,1,100,None,1,foot_r,head,,\n");
+	const FString Csv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("1,起手,X,AM_Attack_01,1,0,None,1,hand_r,head,\" 3 , 2 \",,\n")
+		TEXT("2,方向,\"6,Y\",AM_Attack_03,1,0,None,1,foot_r,head,,,\n")
+		TEXT("3,後續,Y,AM_Attack_02,1,0,None,1,hand_l,head,,,\n")
+		TEXT("4,集合外優先,Y,AM_Attack_03,1,100,None,1,foot_r,head,,,\n");
 	const FString SourcePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week08Link.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SourcePath), true);
 	if (!TestTrue(TEXT("建立隔離來源"), FFileHelper::SaveStringToFile(Csv, *SourcePath))) { return false; }

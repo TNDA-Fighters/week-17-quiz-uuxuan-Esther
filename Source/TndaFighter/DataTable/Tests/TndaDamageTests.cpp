@@ -115,9 +115,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FTndaDamageLookupTest::RunTest(const FString& Parameters)
 {
 	const FString DamageCsv = TEXT("ID,Title,Damage,Hitstun,Blockstun\n1,輕擊,10,12,8\n2,零傷害,0,18,0\n");
-	const FString CommandCsv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener\n")
-		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis\",,\n")
-		TEXT("3,第二攻擊,Y,AM_Attack_02,1,0,None,2,hand_l,calf_l,,\n");
+	const FString CommandCsv = TEXT("ID,Title,Keys,Montage,PlayRate,Priority,CameraShot,Damage,Hitbox,Hurtboxes,Link,Opener,FaceOpponentOnEnd\n")
+		TEXT("1,基本攻擊,X,AM_Attack_01,1,0,None,1,hand_r,\"head,pelvis\",,,\n")
+		TEXT("3,第二攻擊,Y,AM_Attack_02,1,0,None,2,hand_l,calf_l,,,\n");
 	const FString DamagePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week07DamageLookup.csv"));
 	const FString CommandPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Automation/Week07DamageLookupCommand.csv"));
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(DamagePath), true);

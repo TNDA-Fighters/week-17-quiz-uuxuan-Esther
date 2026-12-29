@@ -67,7 +67,7 @@ bool FFightingRoundResultTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFightingChallengeRulesTest,
 	"TndaFighter.Fighting.Round.ChallengeRules", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** 限時血量戰：出界改平手，KO 與時間到不變；一般模式完全不受影響；回滿介面把 HP 設回上限。 */
+/** 限時血量戰：出界改平手，時間到改比累計傷害，KO 不變；一般模式完全不受影響；回滿介面把 HP 設回上限。 */
 bool FFightingChallengeRulesTest::RunTest(const FString& Parameters)
 {
 	using ECause = EFightingKnockOutCause;
@@ -102,12 +102,32 @@ bool FFightingChallengeRulesTest::RunTest(const FString& Parameters)
 	const auto KO = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::Depleted, 30, 0, false), EMode::TimedHpBattle);
 	TestEqual(TEXT("KO 勝方不變"), KO.Winner, EWinner::Player);
 	TestFalse(TEXT("KO 不是平手"), KO.bDraw);
-	// 時間到仍比 HP。
-	const auto TimeWin = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 35, 80, true), EMode::TimedHpBattle);
-	TestEqual(TEXT("時間到 HP 多者勝"), TimeWin.Winner, EWinner::Cpu);
+	// 一般模式時間到仍比 HP，累計傷害不影響。
+	const auto NormalTime = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 35, 80, true), EMode::None, 90, 10);
+	TestEqual(TEXT("一般模式時間到 HP 多者勝"), NormalTime.Winner, EWinner::Cpu);
+	TestEqual(TEXT("一般模式敗方成因 TimeOver"), NormalTime.PlayerCause, ECause::TimeOver);
+	// 限時血量戰時間到改比累計傷害：HP 少的一方只要打得多照樣贏（timed-hp-damage-score）。
+	const auto TimeWin = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 35, 80, true), EMode::TimedHpBattle, 90, 10);
+	TestEqual(TEXT("時間到傷害多者勝"), TimeWin.Winner, EWinner::Player);
+	TestFalse(TEXT("傷害不同不是平手"), TimeWin.bDraw);
 	TestEqual(TEXT("時間到原因"), TimeWin.Reason, EReason::TimeOver);
-	const auto TimeDraw = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 60, 60, true), EMode::TimedHpBattle);
-	TestTrue(TEXT("時間到同血平手"), TimeDraw.bDraw);
+	TestEqual(TEXT("敗方成因改為 TimeOver"), TimeWin.CpuCause, ECause::TimeOver);
+	TestEqual(TEXT("勝方成因清除"), TimeWin.PlayerCause, ECause::None);
+	TestEqual(TEXT("HP 快照保留"), TimeWin.PlayerHealth, 35);
+	const auto TimeLose = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 80, 35, true), EMode::TimedHpBattle, 10, 90);
+	TestEqual(TEXT("CPU 傷害多則 CPU 勝"), TimeLose.Winner, EWinner::Cpu);
+	TestEqual(TEXT("玩家成因 TimeOver"), TimeLose.PlayerCause, ECause::TimeOver);
+	TestEqual(TEXT("CPU 成因清除"), TimeLose.CpuCause, ECause::None);
+	const auto TimeDraw = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 30, 70, true), EMode::TimedHpBattle, 40, 40);
+	TestTrue(TEXT("時間到同傷害平手（HP 不同也一樣）"), TimeDraw.bDraw);
+	TestEqual(TEXT("平手無勝方"), TimeDraw.Winner, EWinner::None);
+	TestEqual(TEXT("平手雙方成因皆 None"), TimeDraw.PlayerCause, ECause::None);
+	TestEqual(TEXT("平手 CPU 成因 None"), TimeDraw.CpuCause, ECause::None);
+	const auto ZeroDraw = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 100, 100, true), EMode::TimedHpBattle);
+	TestTrue(TEXT("雙方都沒打中平手"), ZeroDraw.bDraw);
+	// 出界照舊平手，累計傷害不影響。
+	const auto OutWithScore = AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::RingOut, ECause::None, 50, 50, false), EMode::TimedHpBattle, 90, 0);
+	TestTrue(TEXT("出界即使傷害領先仍平手"), OutWithScore.bDraw);
 	// 尚無結果時不偽造平手。
 	TestFalse(TEXT("無結果不變成有效平手"),
 		AFightingGameMode::ApplyChallengeToRoundResult(Resolve(ECause::None, ECause::None, 60, 60, false), EMode::TimedHpBattle).bValid);

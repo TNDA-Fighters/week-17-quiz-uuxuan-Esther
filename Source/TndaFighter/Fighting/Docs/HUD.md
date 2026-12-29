@@ -18,6 +18,8 @@ Controller 的 Esc 或 HUD 結算介面的 Esc 進入 `ShowPauseMenu()`，由 Co
 
 Controller Blueprint 的 Class Defaults > Fighting UI > Battle HUD Class 指向以 `FightingBattleHUD` 為父類的 Widget Blueprint。版面為雙方各疊兩個 ProgressBar：`PlayerDamageBar`／`CpuDamageBar` 是紅色延遲層並帶黑色背景，`PlayerHealthBar`／`CpuHealthBar` 是背景透明的青綠色即時層。Player 兩層使用 `RightToLeft`，受傷時從左往右扣、剩餘量靠右；CPU 兩層使用 `LeftToRight`，受傷時從右往左扣、剩餘量靠左。
 
+挑戰 3「限時血量戰」另有兩個可選元件（`BindWidgetOptional`，WBP 沒有也能執行）：`PlayerDamageScoreText`／`CpuDamageScoreText` 位於各自血條正下方（1P 錨點 0.43 靠右對齊、CPU 錨點 0.57 靠左對齊，與 PLAYER／CPU 標籤同高），黃字黑影、字級 20，預設 Collapsed。`ShowState()` 依快照的 `bShowDamageScore` 顯示 `DAMAGE <累計傷害>`，其他模式收起；數字每回合歸 0。
+
 `ShowHealth()` 在正式扣血事件先立即更新青綠層，紅層保持原比例；0.3 遊戲秒後紅層才以每秒一整條的線性速度追上。連續受傷會從最後一次傷害重新等待 0.3 秒，相同比例快照不重新計時；補血、回合／整場 Reset、首次掛載及重新掛載則同步兩層並取消舊延遲。動畫使用 World Delta，暫停不推進、時間倍率會同比影響。Widget 不輪詢正式 HP，顏色、大小與間距仍由 Widget Blueprint 編輯。
 
 `TimerText` 與 `PromptText` 是同名 TextBlock。GameMode `GetHUDState()` 提供百分秒、階段及提示快照，Controller 訂閱 `OnHUDStateChanged` 並呼叫 `ShowState()`；WBP 不自行倒數。準備顯示完整設定時長，Reset pending 顯示 `--″--`，正式剩餘秒向上取整為百分秒。站穩後 ROUND 兩遊戲秒、READY 兩遊戲秒、開戰 FIGHT 半遊戲秒；快照直接取代文字，沒有延遲隱藏回呼。播報由 GameMode 的正式提示與結果事件負責，HUD 重掛只讀快照，不重新播聲音。

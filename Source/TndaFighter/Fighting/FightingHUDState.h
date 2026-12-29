@@ -57,6 +57,15 @@ struct FFightingHUDState
 	/** 當前仍有效的提示；Reset 與結果會清除開場提示。 */
 	UPROPERTY(BlueprintReadOnly)
 	EFightingHUDPrompt Prompt = EFightingHUDPrompt::None;
+	/** 挑戰 3「限時血量戰」才顯示雙方累計傷害。 */
+	UPROPERTY(BlueprintReadOnly)
+	bool bShowDamageScore = false;
+	/** 本回合 1P 打中對方的累計傷害。 */
+	UPROPERTY(BlueprintReadOnly)
+	int32 PlayerDamageScore = 0;
+	/** 本回合 CPU（雙人模式為 2P）打中對方的累計傷害。 */
+	UPROPERTY(BlueprintReadOnly)
+	int32 CpuDamageScore = 0;
 	/** 非負有限秒數向上取整；極大設定飽和到 int32 上限，避免溢位。 */
 	static int32 ToCentiseconds(double Seconds)
 	{
@@ -68,6 +77,7 @@ struct FFightingHUDState
 	{
 		return Round == Other.Round && State == Other.State && bResetPending == Other.bResetPending
 			&& bValid == Other.bValid && Centiseconds == Other.Centiseconds && Prompt == Other.Prompt
-			&& MatchState == Other.MatchState;
+			&& MatchState == Other.MatchState && bShowDamageScore == Other.bShowDamageScore
+			&& PlayerDamageScore == Other.PlayerDamageScore && CpuDamageScore == Other.CpuDamageScore;
 	}
 };

@@ -88,6 +88,8 @@ void AFightingGameMode::ResetRound()
 	if (bAdvanceDisplayRound) { ++MatchState.DisplayRound; }
 	bAdvanceDisplayRound = false;
 	RoundResult = FFightingRoundResult();
+	// 挑戰 3 的累計傷害每回合從 0 開始。
+	ResetChallengeDamageScores();
 	static_cast<AFightingCharacter*>(RoundPlayer)->ResetRoundCombat();
 	static_cast<AFightingCharacter*>(CpuCharacter)->ResetRoundCombat();
 	// 雙方剛補滿，挑戰 1 才在此把 1P 改為半血；每個新回合（含再來一局）都重新套用。
@@ -164,6 +166,10 @@ FFightingHUDState AFightingGameMode::GetHUDState() const
 	Snapshot.bValid = bPreparing ? FMath::IsFinite(Duration) && Duration > 0.0 : Timer.bValid;
 	if (!Snapshot.bValid) { return Snapshot; }
 	Snapshot.Centiseconds = FFightingHUDState::ToCentiseconds(bPreparing ? Duration : Timer.RemainingSeconds);
+	// 挑戰 3：雙方血條下方的累計傷害，與時間同批發布；數字改變時才會重新廣播。
+	Snapshot.bShowDamageScore = IsTimedHpBattle();
+	Snapshot.PlayerDamageScore = PlayerDamageDealt;
+	Snapshot.CpuDamageScore = CpuDamageDealt;
 	if (RoundState == EFightingRoundState::RoundOver)
 	{
 		Snapshot.Prompt = MatchState.bFinished
@@ -491,10 +497,23 @@ FFightingRoundResult AFightingGameMode::ResolveRoundResult(int32 Round, EFightin
 	return Result;
 }
 
-FFightingRoundResult AFightingGameMode::ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge)
+FFightingRoundResult AFightingGameMode::ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge,
+	int32 PlayerDamage, int32 CpuDamage)
 {
 	FFightingRoundResult Adjusted = Result;
 	if (!Result.bValid || Challenge != ETndaChallengeMode::TimedHpBattle) { return Adjusted; }
+	// 限時血量戰的時間到：不比剩餘 HP，改比本回合累計打中對方的傷害；多者勝、敗方成因 TimeOver，相同平手。
+	if (Result.Reason == EFightingRoundReason::TimeOver)
+	{
+		Adjusted.PlayerCause = EFightingKnockOutCause::None;
+		Adjusted.CpuCause = EFightingKnockOutCause::None;
+		Adjusted.bDraw = PlayerDamage == CpuDamage;
+		Adjusted.Winner = Adjusted.bDraw ? EFightingRoundWinner::None
+			: PlayerDamage > CpuDamage ? EFightingRoundWinner::Player : EFightingRoundWinner::Cpu;
+		if (Adjusted.Winner == EFightingRoundWinner::Player) { Adjusted.CpuCause = EFightingKnockOutCause::TimeOver; }
+		else if (Adjusted.Winner == EFightingRoundWinner::Cpu) { Adjusted.PlayerCause = EFightingKnockOutCause::TimeOver; }
+		return Adjusted;
+	}
 	// 限時血量戰只能靠時間到分勝負；出界（單方或雙方）一律平手、不計分，回合重打。
 	if (Result.Reason == EFightingRoundReason::RingOut || Result.Reason == EFightingRoundReason::DoubleRingOut)
 	{
@@ -514,7 +533,7 @@ bool AFightingGameMode::SubmitResolvedRound(int32 ExpectedRound, AFightingCharac
 	const FFightingRoundResult Result = ApplyChallengeToRoundResult(ResolveRoundResult(RoundNumber,
 		RoundPlayer->GetKnockOutCause(), CpuCharacter->GetKnockOutCause(),
 		RoundPlayer->GetHealthComponent()->CurrentHealth, CpuCharacter->GetHealthComponent()->CurrentHealth,
-		bTimeExpired, GetRoundTimer().RemainingSeconds), GetActiveChallenge());
+		bTimeExpired, GetRoundTimer().RemainingSeconds), GetActiveChallenge(), PlayerDamageDealt, CpuDamageDealt);
 	if (!Result.bValid) { return false; }
 	RoundResult = Result;
 	LatestRoundResult = Result;
@@ -542,9 +561,9 @@ bool AFightingGameMode::SubmitResolvedRound(int32 ExpectedRound, AFightingCharac
 		: Result.Reason == EFightingRoundReason::TimeOver ? EFightingAnnouncementCue::TimeUp
 		: EFightingAnnouncementCue::KO);
 	UE_LOG(LogTndaFighter, Log,
-		TEXT("Round result: round=%d winner=%s draw=%d reason=%s player_hp=%d cpu_hp=%d player_cause=%s cpu_cause=%s frame=%llu world=%.6f remaining=%.6f expired=%d"),
+		TEXT("Round result: round=%d winner=%s draw=%d reason=%s player_hp=%d cpu_hp=%d player_damage=%d cpu_damage=%d player_cause=%s cpu_cause=%s frame=%llu world=%.6f remaining=%.6f expired=%d"),
 		Result.Round, Result.bDraw ? TEXT("None") : Result.Winner == EFightingRoundWinner::Player ? TEXT("1P") : IsVersusMatch() ? TEXT("2P") : TEXT("CPU"),
-		Result.bDraw, *UEnum::GetValueAsString(Result.Reason), Result.PlayerHealth, Result.CpuHealth,
+		Result.bDraw, *UEnum::GetValueAsString(Result.Reason), Result.PlayerHealth, Result.CpuHealth, PlayerDamageDealt, CpuDamageDealt,
 		*UEnum::GetValueAsString(Result.PlayerCause), *UEnum::GetValueAsString(Result.CpuCause), GFrameCounter, Now, Result.RemainingSeconds, bTimeExpired);
 	OnRoundResult.Broadcast(Result);
 	if (FinishedMatch.bFinished)
@@ -715,8 +734,29 @@ void AFightingGameMode::RemoveArenaBoundaryForChallenge()
 double AFightingGameMode::GetEffectiveRoundDuration() const
 {
 	// 一律以 Class Defaults 為基準（與原本行為相同，Fight 期間改屬性不重算），挑戰 1 只乘上 0.5。
-	const double BaseDuration = GetClass()->GetDefaultObject<AFightingGameMode>()->RoundDurationSeconds;
+	const AFightingGameMode* Defaults = GetClass()->GetDefaultObject<AFightingGameMode>();
+	const double BaseDuration = Defaults->RoundDurationSeconds;
+	// 挑戰 3 有自己的固定時限（預設 30 秒），不跟一般時限連動。
+	if (GetActiveChallenge() == ETndaChallengeMode::TimedHpBattle) { return Defaults->TimedHpRoundSeconds; }
 	return GetActiveChallenge() == ETndaChallengeMode::FastTimerHalfHp ? BaseDuration * 0.5 : BaseDuration;
+}
+
+void AFightingGameMode::RecordChallengeDamage(const AFightingCharacter* Attacker, int32 Damage)
+{
+	if (!IsTimedHpBattle() || !IsRoundFight() || Damage <= 0 || !IsValid(Attacker)) { return; }
+	const bool bPlayer = Attacker == RoundPlayer.Get();
+	const bool bCpu = Attacker == CpuCharacter.Get();
+	if (!bPlayer && !bCpu) { return; }
+	int32& Total = bPlayer ? PlayerDamageDealt : CpuDamageDealt;
+	Total += Damage;
+	UE_LOG(LogTndaFighter, Log, TEXT("Damage score: attacker=%s damage=%d total=%d opponent_total=%d"),
+		bPlayer ? TEXT("1P") : IsVersusMatch() ? TEXT("2P") : TEXT("CPU"), Damage, Total, bPlayer ? CpuDamageDealt : PlayerDamageDealt);
+}
+
+void AFightingGameMode::ResetChallengeDamageScores()
+{
+	PlayerDamageDealt = 0;
+	CpuDamageDealt = 0;
 }
 
 void AFightingGameMode::ApplyChallengeStartingHealth()
@@ -933,6 +973,7 @@ void AFightingGameMode::FinishRestartPlayer(AController* NewPlayer, const FRotat
 	PlayerOpeningTransform = PlayerCharacter->GetActorTransform();
 	CpuOpeningTransform = CpuCharacter->GetActorTransform();
 	bRoundInitialized = true;
+	ResetChallengeDamageScores();
 	// 第一回合：若角色已 BeginPlay（直接開 stage1 的情形）在此套用；主選單進場則由揭幕時再套用一次。
 	ApplyChallengeStartingHealth();
 	if (UTndaGameFlowSubsystem* Flow = GetGameInstance()->GetSubsystem<UTndaGameFlowSubsystem>())

@@ -46,8 +46,16 @@ public:
 	 * 只改扣血量，Hitstun／Blockstun 仍由 DamageTable 決定，所以受擊反應照常。
 	 */
 	int32 ResolveChallengeDamage(const AFightingCharacter* Target, int32 Damage) const;
-	/** 本局每回合的有效時限：Class Defaults 的 RoundDurationSeconds，挑戰 1「倒數加倍」時減半。遊戲速度不變。 */
+	/** 本局每回合的有效時限：Class Defaults 的 RoundDurationSeconds，挑戰 1「倒數加倍」時減半，挑戰 3 改用 TimedHpRoundSeconds。遊戲速度不變。 */
 	double GetEffectiveRoundDuration() const;
+	/**
+	 * 挑戰 3「限時血量戰」的計分：攻擊者一般命中（非格擋）對手時呼叫，累加本回合打中對方的傷害值。
+	 * 只在挑戰 3、Fight 期間、攻擊者是本局 1P 或 CPU 時計入；對方 HP 已是 0 時照樣計入這一擊的傷害值。
+	 */
+	void RecordChallengeDamage(const AFightingCharacter* Attacker, int32 Damage);
+	/** 本回合雙方累計打中對方的傷害（只有挑戰 3 會累加；每回合開始歸 0）。 */
+	int32 GetPlayerDamageDealt() const { return PlayerDamageDealt; }
+	int32 GetCpuDamageDealt() const { return CpuDamageDealt; }
 	/** 限時血量戰：受擊方離開硬直後，從 0 補滿整條血所需秒數（固定速率）。 */
 	float GetChallengeRefillSeconds() const { return ChallengeRefillSeconds; }
 	/** 每次 ROUND 開始及整場結果通知 Blueprint 從共用 DA 選 BGM；只在同步回呼期間接受交回。 */
@@ -128,9 +136,11 @@ public:
 		bool bTimeExpired = false, double RemainingSeconds = 0.0);
 	/**
 	 * 純規則：依挑戰種類調整已算出的回合結果。限時血量戰把單方／雙方出界改為平手（Winner=None、bDraw=true），
-	 * 原因與兩側成因保留 RingOut 供 Log 判讀；KO、到期與 None 模式原樣回傳。
+	 * 原因與兩側成因保留 RingOut 供 Log 判讀；時間到改以雙方累計傷害比較（多者勝、敗方成因 TimeOver，相同平手）。
+	 * KO 與 None 模式原樣回傳。
 	 */
-	static FFightingRoundResult ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge);
+	static FFightingRoundResult ApplyChallengeToRoundResult(const FFightingRoundResult& Result, ETndaChallengeMode Challenge,
+		int32 PlayerDamage = 0, int32 CpuDamage = 0);
 #if !UE_BUILD_SHIPPING
 	/** 開發情境只縮短同一有效 Fight 的期限，允許 0 供同幀競合；無效值、跨局或延長要求失敗且不改輸出。成功保存原期限供取消還原，不暴露 Blueprint 寫入入口。 */
 	bool SetScenarioRoundTime(int32 ExpectedRound, double RemainingSeconds, double& PreviousDeadline);
@@ -313,4 +323,13 @@ private:
 	/** 限時血量戰的回滿時間（秒）；可在 BP_FightingGameMode Class Defaults 調整手感，預設 1 秒。 */
 	UPROPERTY(EditDefaultsOnly, Category = "Challenge", meta = (ClampMin = "0.1", Units = "s"))
 	float ChallengeRefillSeconds = 1.0f;
+	/** 挑戰 3「限時血量戰」每回合的時限（秒）；可在 BP_FightingGameMode Class Defaults 調整，預設 30 秒。 */
+	UPROPERTY(EditDefaultsOnly, Category = "Challenge", meta = (ClampMin = "1.0", Units = "s"))
+	double TimedHpRoundSeconds = 30.0;
+	/** 挑戰 3：本回合 1P 打中對方的累計傷害。 */
+	int32 PlayerDamageDealt = 0;
+	/** 挑戰 3：本回合 CPU（雙人模式為 2P）打中對方的累計傷害。 */
+	int32 CpuDamageDealt = 0;
+	/** 回合開始時把雙方累計傷害歸 0。 */
+	void ResetChallengeDamageScores();
 };

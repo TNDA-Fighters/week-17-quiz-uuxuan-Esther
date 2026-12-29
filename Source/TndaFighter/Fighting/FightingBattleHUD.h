@@ -95,6 +95,12 @@ protected:
 	/** 中央提示；每次快照直接取代文字，無舊延遲回呼可清掉新內容。 */
 	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidget))
 	TObjectPtr<UTextBlock> PromptText;
+	/** 挑戰 3：1P 血條下方的累計傷害；WBP 沒有此元件時不顯示。 */
+	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> PlayerDamageScoreText;
+	/** 挑戰 3：CPU（2P）血條下方的累計傷害；WBP 沒有此元件時不顯示。 */
+	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> CpuDamageScoreText;
 	/** 玩家第一勝靠中央、第二勝靠外側；位置由 WBP 決定。 */
 	UPROPERTY(BlueprintReadOnly, Category="Fighting UI", meta=(BindWidget))
 	TObjectPtr<UBorder> PlayerWinInner;

@@ -131,11 +131,15 @@ Week 15 的 `GetMatchState()` 保存 Match 身分、Player／CPU 勝場、Displa
 
 | 條件 | 一般對戰 | 限時血量戰 |
 |---|---|---|
+| 每回合時限 | `RoundDurationSeconds`（60 秒） | `TimedHpRoundSeconds`（預設 30 秒，BP_FightingGameMode Class Defaults > Challenge） |
 | 命中後 HP ≤ 0 | KO，對手得分 | 不 KO；血條停在 0，離開受擊硬直後於 `ChallengeRefillSeconds`（預設 1 秒）內補滿並續戰 |
 | 單方／雙方出界 | 出界方輸／平手 | 平手，不計分，播 DRAW，回合重打 |
-| 時間到、兩勝、再來一局 | 原規則 | 相同 |
+| 時間到 | 比剩餘 HP | 比本回合**累計傷害**（打中對方的傷害值，對方 HP 為 0 時照樣計入；被格擋不算），多者勝、相同平手 |
+| 兩勝、再來一局 | 原規則 | 相同 |
 
-`SubmitResolvedRound()` 先用 `ResolveRoundResult()` 算一般結果，再交給純函式 `ApplyChallengeToRoundResult()`：限時血量戰把 RingOut／DoubleRingOut 改成 Winner=None、bDraw=true，原因與成因保留 RingOut，所以 Log 會是 `draw=1 reason=RingOut`。角色的 `ResolveMatchOutcome()` 與攻擊收尾在本回合已定案平手時不進 Victory，出界平手的另一方不擺勝利姿勢。自動測試 `TndaFighter.Fighting.Round.ChallengeRules` 涵蓋上述規則與回滿介面。
+`SubmitResolvedRound()` 先用 `ResolveRoundResult()` 算一般結果，再交給純函式 `ApplyChallengeToRoundResult()`：限時血量戰把 RingOut／DoubleRingOut 改成 Winner=None、bDraw=true，原因與成因保留 RingOut，所以 Log 會是 `draw=1 reason=RingOut`。時間到（`Reason=TimeOver`）則以 `SubmitResolvedRound()` 傳入的雙方累計傷害重新決定 Winner／bDraw，敗方成因為 TimeOver、平手雙方為 None；Round result Log 追加 `player_damage=`／`cpu_damage=`。
+
+累計傷害（timed-hp-damage-score）：`AFightingCharacter::TryApplyHit()` 的一般命中扣血後呼叫 `RecordChallengeDamage(攻擊者, 傷害)`，只在挑戰 3、Fight 期間、攻擊者是本局 1P 或 CPU 時累加並記 `Damage score: attacker=1P|CPU|2P damage= total= opponent_total=`；格擋分支提早返回，不計分。第一回合初始化與 `ResetRound()` 都會歸 0。HUD 由 `GetHUDState()` 帶出 `bShowDamageScore`／`PlayerDamageScore`／`CpuDamageScore`，見 [HUD](HUD.md)。角色的 `ResolveMatchOutcome()` 與攻擊收尾在本回合已定案平手時不進 Victory，出界平手的另一方不擺勝利姿勢。自動測試 `TndaFighter.Fighting.Round.ChallengeRules` 涵蓋上述規則與回滿介面。
 
 新增挑戰時：在 `ApplyChallengeToRoundResult()` 或命中結算依 `GetActiveChallenge()` 分支，不要改動一般模式的 `ResolveRoundResult()`。
 

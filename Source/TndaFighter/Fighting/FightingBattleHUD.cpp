@@ -282,6 +282,18 @@ void UFightingBattleHUD::ShowState(const FFightingHUDState& Snapshot)
 	default: break;
 	}
 	if (PromptText) { PromptText->SetText(FText::FromString(Prompt)); }
+	// 挑戰 3：雙方血條下方顯示本回合累計傷害；其他模式收起。
+	const ESlateVisibility ScoreVisibility = Snapshot.bShowDamageScore ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+	if (PlayerDamageScoreText)
+	{
+		PlayerDamageScoreText->SetVisibility(ScoreVisibility);
+		PlayerDamageScoreText->SetText(FText::FromString(FString::Printf(TEXT("DAMAGE %d"), Snapshot.PlayerDamageScore)));
+	}
+	if (CpuDamageScoreText)
+	{
+		CpuDamageScoreText->SetVisibility(ScoreVisibility);
+		CpuDamageScoreText->SetText(FText::FromString(FString::Printf(TEXT("DAMAGE %d"), Snapshot.CpuDamageScore)));
+	}
 	if (PlayerWinInner) { PlayerWinInner->SetBrushColor(Snapshot.MatchState.PlayerWins >= 1 ? WinColor : EmptyWinColor); }
 	if (PlayerWinOuter) { PlayerWinOuter->SetBrushColor(Snapshot.MatchState.PlayerWins >= 2 ? WinColor : EmptyWinColor); }
 	if (CpuWinInner) { CpuWinInner->SetBrushColor(Snapshot.MatchState.CpuWins >= 1 ? WinColor : EmptyWinColor); }

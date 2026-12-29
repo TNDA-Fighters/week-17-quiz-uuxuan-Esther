@@ -56,6 +56,19 @@ namespace
 	/** 落地分開後視為到達目標的水平容差。 */
 	constexpr double AirborneLandingToleranceCm = 1.0;
 
+	/** 預判落點的縮放上下限：避免對手很遠時誇張飛行，或貼臉時幾乎原地落下。 */
+	constexpr float AirborneLandingMinScale = 0.5f;
+	constexpr float AirborneLandingMaxScale = 1.6f;
+
+	/** 預判落點在 Capsule 半徑和之外再留的距離，避免浮點誤差剛好落在接觸邊界而觸發落地分開。 */
+	constexpr float AirborneLandingMarginCm = 2.0f;
+
+	/** 預判縮放每秒最多改變的量；對手在空中期間移動時平順跟隨，不讓水平位置一幀跳動。 */
+	constexpr float AirborneLandingScaleRatePerSecond = 4.0f;
+
+	/** 縮放變化超過此量才再記一次 Verbose Log。 */
+	constexpr float AirborneLandingScaleLogStep = 0.05f;
+
 	/** 連續命中每段最多跨過的 Montage 時間；以動畫時間而非 wall clock 決定。 */
 	constexpr float ContinuousHitSampleInterval = 1.0f / 120.0f;
 
@@ -2201,6 +2214,7 @@ void AFightingCharacter::ResetRoundCombat()
 	AirbornePhase = EFightingAirbornePhase::None;
 	bAirborneArcUsed = bAirborneHorizontalBlocked = bAirborneOpponentAhead = false;
 	AirborneTakeoff = AirborneDirection = FVector::ZeroVector;
+	AirborneLandingScale = AirborneLoggedLandingScale = 1.0f;
 	HaltActiveMotion();
 	GetCharacterMovement()->RootMotionParams.Clear();
 	GetCharacterMovement()->CurrentRootMotion.Clear();
@@ -3230,6 +3244,46 @@ bool AFightingCharacter::ResolveAirborneLandingTargets(const FVector& JumperLoca
 	return true;
 }
 
+float AFightingCharacter::ResolveAirborneLandingScale(float FinalDistance, float OpponentAlong, float OpponentLateral,
+	float ContactDistance, float MinScale, float MaxScale)
+{
+	// 沒有水平距離、或對手橫向已錯開（落點不可能與對手重疊）時不調整。
+	if (!(FinalDistance > UE_KINDA_SMALL_NUMBER) || !(ContactDistance > 0.0f) || FMath::Abs(OpponentLateral) >= ContactDistance)
+	{
+		return 1.0f;
+	}
+	// 沿起跳面向時，落點距對手投影至少要有 Clearance 才不重疊。
+	const float Clearance = FMath::Sqrt(FMath::Square(ContactDistance) - FMath::Square(OpponentLateral));
+	if (FMath::Abs(FinalDistance - OpponentAlong) >= Clearance)
+	{
+		return 1.0f;
+	}
+	// 預定落點已越過對手投影 → 延伸到對手另一側；還沒越過 → 縮短到對手前方，縮到不到 0 就改取另一側。
+	float TargetDistance = FinalDistance >= OpponentAlong ? OpponentAlong + Clearance : OpponentAlong - Clearance;
+	if (TargetDistance <= 0.0f)
+	{
+		TargetDistance = OpponentAlong + Clearance;
+	}
+	return FMath::Clamp(TargetDistance / FinalDistance, MinScale, MaxScale);
+}
+
+float AFightingCharacter::ComputeAirborneLandingScaleTarget() const
+{
+	const AFightingCharacter* Other = GetOpponent();
+	if (!IsValid(Other) || AirborneDirection.IsNearlyZero())
+	{
+		return 1.0f;
+	}
+	const FVector2D Direction(AirborneDirection.GetSafeNormal2D());
+	const FVector2D Relative = FVector2D(Other->GetActorLocation()) - FVector2D(AirborneTakeoff);
+	const float Along = static_cast<float>(FVector2D::DotProduct(Relative, Direction));
+	const float Lateral = static_cast<float>(FVector2D::CrossProduct(Direction, Relative));
+	const float ContactDistance = GetCapsuleComponent()->GetScaledCapsuleRadius()
+		+ Other->GetCapsuleComponent()->GetScaledCapsuleRadius() + AirborneLandingMarginCm;
+	return ResolveAirborneLandingScale(static_cast<float>(AttackTiming.AirborneArcAt(1.0f).X), Along, Lateral,
+		ContactDistance, AirborneLandingMinScale, AirborneLandingMaxScale);
+}
+
 void AFightingCharacter::UpdateAirborneArc()
 {
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
@@ -3271,8 +3325,17 @@ void AFightingCharacter::UpdateAirborneArc()
 	if (!bAirborneHorizontalBlocked)
 	{
 		const FVector Lift(0.0, 0.0, AirborneSweepLiftCm);
+		// 預判落點（landing-prediction）：依對手目前位置調整整段水平距離，讓落點本身不與對手重疊，不靠落地瞬移分開。
+		// 縮放以固定速率追上目標，對手在空中期間移動時平順跟隨。
+		const float TargetScale = ComputeAirborneLandingScaleTarget();
+		AirborneLandingScale = FMath::FInterpConstantTo(AirborneLandingScale, TargetScale, GetWorld()->GetDeltaSeconds(), AirborneLandingScaleRatePerSecond);
+		if (FMath::Abs(AirborneLandingScale - AirborneLoggedLandingScale) >= AirborneLandingScaleLogStep)
+		{
+			AirborneLoggedLandingScale = AirborneLandingScale;
+			UE_LOG(LogTndaFighter, Verbose, TEXT("AirborneArc landing prediction: actor=%s scale=%.2f target=%.2f"), *GetName(), AirborneLandingScale, TargetScale);
+		}
 		// 距離、高度與曲線形狀取自起招時快照的標記參數，各招在 Montage Editor 各自調整；進行中的攻擊不受資產後續修改影響。
-		const FVector Desired = AirborneTakeoff + AirborneDirection * AttackTiming.AirborneArcAt(Alpha).X;
+		const FVector Desired = AirborneTakeoff + AirborneDirection * (AttackTiming.AirborneArcAt(Alpha).X * AirborneLandingScale);
 		const FVector Target(Desired.X, Desired.Y, Current.Z);
 		FHitResult Hit;
 		if (Sweep(Current + Lift, Target + Lift, Hit))
@@ -3340,6 +3403,8 @@ void AFightingCharacter::BeginAirborneArc()
 	AirborneDirection = GetActorForwardVector().GetSafeNormal2D();
 	// 越過必須是「從對手上方通過」：起跳時對手不在前方（面向仍在轉、背對起跳）的跳躍從第一幀就對手在後方，不能算越過。
 	bAirborneOpponentAhead = bHasValidOpponentDirection && FVector::DotProduct(AirborneDirection, LastValidOpponentDirection.GetSafeNormal2D()) > 0.0f;
+	// 起跳當下直接採用預判縮放（此時水平位移為 0，不會跳動），之後每幀平順追上目標。
+	AirborneLandingScale = AirborneLoggedLandingScale = ComputeAirborneLandingScaleTarget();
 	// 單方改成 Ignore 就足夠：Pawn 之間的阻擋取雙方回應的較小值，對手行走或出招也不會撞到本角色。
 	AirborneSavedPawnResponse = Capsule->GetCollisionResponseToChannel(ECC_Pawn);
 	Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
@@ -3349,8 +3414,8 @@ void AFightingCharacter::BeginAirborneArc()
 	AirbornePhase = EFightingAirbornePhase::Driven;
 	bAirborneArcUsed = true;
 	bLandingFeedbackPending = true;
-	UE_LOG(LogTndaFighter, Verbose, TEXT("AirborneArc takeoff: actor=%s location=%s direction=%s"),
-		*GetName(), *AirborneTakeoff.ToCompactString(), *AirborneDirection.ToCompactString());
+	UE_LOG(LogTndaFighter, Verbose, TEXT("AirborneArc takeoff: actor=%s location=%s direction=%s scale=%.2f"),
+		*GetName(), *AirborneTakeoff.ToCompactString(), *AirborneDirection.ToCompactString(), AirborneLandingScale);
 }
 
 void AFightingCharacter::AbortAirborneArcDrive(const TCHAR* Reason)
@@ -3374,15 +3439,18 @@ void AFightingCharacter::LandAirborneArc()
 		Movement->StopMovementImmediately();
 		Movement->SetMovementMode(MOVE_Walking);
 	}
-	// 2. 互擋恢復前先分開：優先推到目前所在的一側，被牆擋住才改推對手另一側；兩側都擋住時交給碰撞自行解開。
+	// 2. 預判落點正常時不會重疊；以下分開只是保險（牆擋住、對手空中突然移動、縮放被上下限夾住）。
+	//    互擋恢復前先分開：優先推到目前所在的一側，被牆擋住才改推對手另一側；兩側都擋住時交給碰撞自行解開。
 	FVector Primary;
 	FVector Alternate;
 	const AFightingCharacter* Other = GetOpponent();
 	const float ContactDistance = IsValid(Other)
 		? Capsule->GetScaledCapsuleRadius() + Other->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
 	bool bSeparated = true;
+	bool bPushed = false;
 	if (IsValid(Other) && ResolveAirborneLandingTargets(GetActorLocation(), Other->GetActorLocation(), AirborneTakeoff, ContactDistance, Primary, Alternate))
 	{
+		bPushed = true;
 		const auto TryMoveTo = [this](const FVector& Target)
 		{
 			SetActorLocation(Target, true, nullptr, ETeleportType::None);
@@ -3397,7 +3465,9 @@ void AFightingCharacter::LandAirborneArc()
 	FFindFloorResult LandingFloor;
 	Movement->FindFloor(GetActorLocation(), LandingFloor, false);
 	PublishLandingFeedback(LandingFloor);
-	UE_LOG(LogTndaFighter, Verbose, TEXT("AirborneArc landed: actor=%s location=%s separated=%d"), *GetName(), *GetActorLocation().ToCompactString(), bSeparated);
+	// pushed=1 代表落地時仍重疊、用了保險分開；預判正常時應為 0。
+	UE_LOG(LogTndaFighter, Verbose, TEXT("AirborneArc landed: actor=%s location=%s separated=%d pushed=%d scale=%.2f"),
+		*GetName(), *GetActorLocation().ToCompactString(), bSeparated, bPushed, AirborneLandingScale);
 }
 
 void AFightingCharacter::UpdateReaction()

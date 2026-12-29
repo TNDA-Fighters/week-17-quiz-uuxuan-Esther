@@ -430,6 +430,15 @@ public:
 	static bool ResolveAirborneLandingTargets(const FVector& JumperLocation, const FVector& OpponentLocation,
 		const FVector& TakeoffLocation, float ContactDistance, FVector& OutPrimary, FVector& OutAlternate);
 
+	/**
+	 * 離地軌跡預判落點的純規則：回傳整段水平距離的縮放比例，讓落點不與對手重疊（landing-prediction）。
+	 * FinalDistance 是本招完整水平距離；OpponentAlong／OpponentLateral 是對手相對起跳點、沿起跳面向與垂直方向的距離。
+	 * 預定落點與對手中心的距離不足 ContactDistance 時，已越過對手投影就延伸到對手另一側、未越過就縮短到對手前方
+	 * （縮短後不到 0 改取另一側）；對手橫向已錯開或落點本來就不重疊時回傳 1。結果夾在 MinScale～MaxScale。
+	 */
+	static float ResolveAirborneLandingScale(float FinalDistance, float OpponentAlong, float OpponentLateral,
+		float ContactDistance, float MinScale, float MaxScale);
+
 	/** 純計算雙方世界位置的中點，供不依賴 World 的規則測試與執行期查詢共用。 */
 	static FVector CalculateCombatMidpoint(const FVector& FirstLocation, const FVector& SecondLocation);
 
@@ -776,6 +785,10 @@ private:
 	bool bAirborneHorizontalBlocked = false;
 	/** 起跳當下對手是否在起跳面向的前方；面向還在轉、背對對手起跳時為 false，這種跳躍從第一幀就「對手在後方」，不算越過。 */
 	bool bAirborneOpponentAhead = false;
+	/** 目前套用在水平距離上的預判落點縮放；起跳時直接設為當下的目標值，之後每幀以固定速率追上目標。 */
+	float AirborneLandingScale = 1.0f;
+	/** 上次寫入 Verbose Log 的縮放，變化超過門檻才再記一次。 */
+	float AirborneLoggedLandingScale = 1.0f;
 	/** 起跳前 Capsule 對 Pawn 的回應，落地後原樣還原，保留除錯指令設定的 Overlap。 */
 	TEnumAsByte<ECollisionResponse> AirborneSavedPawnResponse = ECR_Block;
 
@@ -974,6 +987,8 @@ private:
 	void UpdateAirborneArc();
 	/** 起跳：記錄起點與面向、暫停雙方互擋並切成 Flying，讓 CharacterMovement 不再套用重力。 */
 	void BeginAirborneArc();
+	/** 依起跳點、起跳面向與對手目前位置計算本幀的預判落點縮放目標；沒有對手或沒有水平距離時為 1。 */
+	float ComputeAirborneLandingScaleTarget() const;
 	/**
 	 * 改由重力落下：空中失去攻擊（受擊、收尾），或落地時段結束時腳下沒有可站立地面（例如越過牆後下方較低）。
 	 * 清除水平推進並改為 Falling，互擋維持暫停到站穩；Reason 只供 Log。

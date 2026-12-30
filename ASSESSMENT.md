@@ -13,7 +13,7 @@
 | 收招時可設定是否瞬間轉向對手 | 5 | 完成 | `face-opponent` |
 | 出招時一定要面對對手 | 5 | 完成 | `face-opponent` |
 | 殘血危機 BGM | 5 | 完成 | `crisis-bgm` |
-| HealthBar 受擊震動與低血量警示 | 5 | 未完成 | — |
+| HealthBar 受擊震動與低血量警示 | 5 | 完成 | `healthbar-feedback` |
 | 連段傷害遞減與破招獎勵 | 5 | 完成 | `combo-scaling-counter` |
 | 命中推拉與鏡頭震動 | 5 | 完成 | `hit-push-shake` |
 | 從主選單進入〈雙人對戰〉 | 10 | 完成 | `match-modes`、`versus-2p` |
@@ -114,7 +114,7 @@
   - **遞減**：第 n 擊倍率 = max(30%, 1 − 10% × (n − 1))，四捨五入、至少扣 1（0 傷害維持 0）。受擊方被打中時仍在 Hitstun 才延續連段，離開 Hitstun 歸零；被擋、揮空不計數。
   - **破招獎勵**：只有破招傷害 ×1.2、受擊硬直 +4 幀（X 收招後再出 X 差 1 幀接不上，破招 +4 幀後可接），截擊與確反維持原結果；兩個倍率先相乘再做一次小數處理。
 - **與 week-17 新功能的配合**：先算遞減與破招，再套挑戰規則——挑戰 2 鐵壁仍把 CPU 扣血改成 0；挑戰 3 的累計傷害記遞減／破招後的傷害。命中推拉不受連段影響。
-- **頭頂標籤（新增）**：week-17 的命中分類標籤只畫在 Debug 面板，一般遊玩看不到。我希望玩家也能看出自己打出了破招、截擊或確反，所以在 `WBP_BattleHUD` 新增兩個標籤（unreal-mcp 加入並讀回），C++ 每幀把標籤投影到被打中那一方的頭頂上方，顯示 1 秒，文字與顏色和 Debug 面板一致（破招橘、截擊青、確反紅）；位置比 Debug 標籤高一點，兩者同時開也不重疊。
+- **頭頂標籤（新增）**：week-17 的命中分類標籤只畫在 Debug 面板，一般遊玩看不到。我希望玩家也能看出自己打出了破招、截擊或確反，所以在 `WBP_BattleHUD` 新增兩個標籤（unreal-mcp 加入並讀回），C++ 每幀把標籤投影到被打中那一方的頭頂上方，顯示 1 秒，文字與顏色和 Debug 面板一致（破招橘、截擊青、確反紅）；驗收時覺得標籤太高，之後另以 `fix` 提交把位置從頭頂上方 60 cm 下移到 15 cm。
 - **沒有移植的部分**：Week 12 為展示「破招才成立的真連段」擴充了 `tnda.Debug.FrameScenario H1／H2`，但 week-17 的情境系統已改版（A～F 的內容不同），直接搬會衝突，所以改成手動打連段並看 Log 與頭頂標籤驗收。
 - **測試**：移植 `TndaFighter.Fighting.Combat.ComboRule.*` 純規則測試。
 
@@ -126,6 +126,15 @@
 - **做法**：沿用教材的 BGM 架構——GameMode 發布時機 → Blueprint 從共用 DA 選曲 → GameInstance 子系統淡入淡出。新增 `Crisis` 時機與 DA 的 `CrisisBgm` 欄位，GameMode 每幀判斷 1P 是否跨過門檻；用 unreal-mcp 讀過 `BP_FightingGameMode.ReceiveBgmCue`，確認它把時機原樣交給 DA 選曲，所以藍圖不需修改。
 - **素材**：我另選了一首新曲，依專案慣例放在 `RawContent/bgm/bgm_crisis.ogg`，以 unreal-mcp 匯入為循環 SoundWave（`/Game/Fighting/Audio/bgm_crisis`），並在 `DA_FightingFeedback` 指定、讀回確認。
 - **測試**：`TndaFighter.Fighting.Round.CrisisBgm` 驗證門檻（20/100 觸發、21/100 與 50/100 不觸發、上限 0 不觸發）。
+
+### 12. HealthBar 受擊震動與低血量警示（`healthbar-feedback`）
+
+- **來源與門檻**：Week 15 課堂實作。測驗頁規定「血量 > 15% 時受擊震動；≤ 15% 時改 UI 材質」，其餘細節由我決定；1P 與 CPU（2P）兩條血條都做。
+- **什麼算「受擊」**：只有非立即同步、比上次目標低的血量更新才震動。開場、回合重設、挑戰 1 半血同步都是立即同步，回血是上升，所以都不會誤觸。
+- **震動**：被打後 HP 仍 > 15% 時，即時層與紅色延遲層一起左右晃 0.25 秒（振幅 8、30 Hz、線性衰減回原位），新受擊從頭再震。只改畫面位移（RenderTranslation），不動 Canvas 版面；以遊戲時間推進，暫停時停止。
+- **低血量警示**：HP ≤ 15% 時，即時層填色改用我以 unreal-mcp 建立的 UI 材質 `M_HealthBarCritical`（暗紅↔亮紅，每秒約 1.5 次脈動），這時受擊不再震動，讓兩種回饋依門檻二擇一。第一次進入警示前保存原本的樣式與填色，回血超過 15% 或下一回合補滿時原樣還原；材質沒指定時改用紅色填色備援。
+- **可調參數**：震動秒數、振幅、頻率、門檻與材質都放在 `WBP_BattleHUD` 的 Class Defaults。
+- **測試**：`TndaFighter.Fighting.HUD.HealthFeedback`（16% 會震、15% 不震且為警示、震動從原位開始並衰減回原位、不超過振幅）。
 
 ## 實作過程
 
@@ -153,6 +162,7 @@
 - `hit-push-shake`：自動測試 `TndaFighter.DataTable`、`Fighting.Camera`、`CommandLink` 通過；輕擊、第二攻擊把對手推遠約 30 cm（Log `push=-30`），右腳踢頭拉近約 20 cm；牆邊停住不穿牆；命中與格擋時鏡頭短暫左右震動後回到原構圖，揮空不震；X 三段與越頂接踢擊照常；挑戰 2 鐵壁不扣血但被推退；雙人、挑戰 1、挑戰 3 回歸正常。
 - `combo-scaling-counter`：自動測試 `Fighting.Combat`（含 ComboRule）、`CommandLink` 通過；X 三段倍率 1.00／0.90／0.80、扣 10／18／8，`Combo end … hits=3` 後下一擊回到 `combo_hit=1`，被擋與揮空不計；破招 X 扣 12、硬直 33，CPU 頭頂出現「破招 COUNTER HIT」；確反與截擊顯示紅／青標籤且 `counter_bonus=1.00`；PIE 中把 Step 改 0.3 後第 2、3 擊變 14、4，改回後 `DefaultGame.ini` 無殘留；挑戰 2 CPU 不扣血、挑戰 3 DAMAGE 依序 +10／+18／+8；雙人模式標籤顯示在被打中的一方。
 - `crisis-bgm`：`Round.CrisisBgm`、`ChallengeRules` 通過；1P 被打到 ≤20 HP 切危機曲（Log `Crisis BGM: on`、`role=CrisisBgm`），下一回合切回場地曲，挑戰 3 回血超過 20% 切回（`Crisis BGM: off`），CPU 殘血不切換，危機曲中打完整場照常播勝敗曲，挑戰 1 開場不是危機曲。
+- `healthbar-feedback`：`Fighting.HUD` 全綠；打中 CPU／被 CPU 打中時血條左右晃後回原位；打到 ≤15% 變紅色脈動且之後不再晃；下一回合與挑戰 3 回血超過 15% 恢復原色；回合開場與挑戰 1 半血開局不晃、不警示；雙人 2P 照常，挑戰 2 CPU 不扣血所以不晃。
 
 ### 遇到的問題與解法
 
@@ -194,7 +204,10 @@
 | 19 | `docs: combo-scaling-counter plan 與 spec`（6871a75） | 連段遞減與破招獎勵的需求與規格 |
 | 20 | `feat: combo-scaling-counter 連段遞減與破招獎勵`（ba3e204） | 參數設定類別與 ini、連段計數與遞減、破招加成、頭頂分類標籤（含 WBP_BattleHUD）、測試、文件 |
 | 21 | `docs: crisis-bgm plan 與 spec`（62e5fa7） | 殘血危機 BGM 的需求與規格 |
-| 22 | （待填）`feat: crisis-bgm 殘血危機 BGM` | Crisis 時機與 DA 欄位、GameMode 監看 1P 血量、危機曲素材匯入、測試、文件 |
+| 22 | `feat: crisis-bgm 殘血危機 BGM`（6e72473） | Crisis 時機與 DA 欄位、GameMode 監看 1P 血量、危機曲素材匯入、測試、文件 |
+| 23 | `fix: 命中分類標籤位置下移`（62aa0b1） | 頭頂分類標籤由頭頂上方 60 cm 改為 15 cm |
+| 24 | `docs: healthbar-feedback plan 與 spec`（2a12592） | 血條受擊震動與低血量警示的需求與規格 |
+| 25 | （待填）`feat: healthbar-feedback 血條受擊震動與低血量警示` | 震動與警示規則、M_HealthBarCritical 材質、WBP_BattleHUD 設定、測試、文件 |
 
 ## 驗收項目
 
@@ -213,4 +226,5 @@
 | 命中推拉與鏡頭震動 | 通過 | 輕擊／第二攻擊推遠、踢擊拉近，0.15 秒平順完成、牆邊停住；命中與格擋都震動、揮空不震；連段與各模式正常。 |
 | 連段遞減與破招獎勵 | 通過 | 三段連段 10／18／8、連段重設、破招 12 傷害＋33 幀硬直、截擊／確反不加成、頭頂三種標籤、參數 PIE 中即時生效、挑戰模式計分正確。 |
 | 殘血危機 BGM | 通過 | 1P ≤20% 切危機曲、下一回合／回血切回、CPU 殘血不切換、勝敗曲照常、挑戰 1 開場不觸發。 |
+| HealthBar 受擊震動與低血量警示 | 通過 | >15% 受擊震動、≤15% 紅色脈動材質且不震、回血／下一回合還原、開場與半血開局不誤觸。 |
 | 同一次 Standalone Game 完成全部流程 | 未測試 | 最後一張工單統一驗收。 |

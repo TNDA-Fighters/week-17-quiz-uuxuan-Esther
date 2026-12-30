@@ -13,6 +13,7 @@ class UTextBlock;
 class UBorder;
 class UButton;
 class UCanvasPanel;
+class UMaterialInterface;
 
 /** 正式 Battle HUD 的展示基底；Controller 傳入快照，WBP 編輯版面，不輪詢戰鬥資料。 */
 UCLASS(Abstract)
@@ -22,6 +23,13 @@ class TNDAFIGHTER_API UFightingBattleHUD : public UUserWidget
 public:
 	/** 固定 Player 左、CPU 右；快照同步取消舊延遲，正式扣血則先更新即時層。 */
 	void ShowHealth(bool bPlayer, int32 Current, int32 Maximum, bool bImmediate = false);
+
+	/** 純規則（healthbar-feedback）：真的掉血（非立即同步的下降）且結果仍高於低血量門檻時才震動。 */
+	static bool ShouldShakeHealthBar(bool bDecrease, float Percent, float LowRatio);
+	/** 純規則：血量比例 ≤ 門檻即為低血量警示。 */
+	static bool IsLowHealth(float Percent, float LowRatio);
+	/** 純規則：受擊震動的水平偏移 A × (1 − t/T) × sin(2πft)；t 不在 [0, T) 時為 0。 */
+	static float EvaluateHealthShakeOffset(float Elapsed, float Duration, float Amplitude, float Frequency);
 	/** 格式化正式時間／提示並依比分點亮勝場格；有效終局顯示按鈕，pending 收起，不自行計分或計時。 */
 	void ShowState(const FFightingHUDState& Snapshot);
 	/** 終局按鈕只發布使用者意圖；受理及輸入生命週期由 Controller 管理。 */
@@ -163,12 +171,44 @@ private:
 		float TrailingPercent = 1.0f;
 		float DelayRemaining = 0.0f;
 		bool bInitialized = false;
+		/** 受擊震動已經過的秒數；小於 0 代表沒有在震動（healthbar-feedback）。 */
+		float ShakeElapsed = -1.0f;
+		/** 目前是否套用低血量警示樣式。 */
+		bool bLowHealth = false;
+		/** 第一次進入警示前保存的原始樣式與填色，解除時還原。 */
+		bool bSavedStyle = false;
+		FProgressBarStyle SavedStyle;
+		FLinearColor SavedFillColor = FLinearColor::White;
 	};
+
+	/** 切換即時層的低血量樣式：警示時填色改用材質（未指定材質時改紅色），解除時還原原樣式。 */
+	void ApplyLowHealthStyle(UProgressBar* Bar, FHealthBarAnimationState& State, bool bLow) const;
+	/** 以 World 時間推進單側受擊震動，兩層血條一起水平位移。 */
+	void AdvanceHealthShake(UProgressBar* HealthBar, UProgressBar* DamageBar, FHealthBarAnimationState& State, float DeltaSeconds) const;
 
 	/** 推進單側延遲層；DeltaSeconds 已是 World 時間。 */
 	static void AdvanceDamageBar(UProgressBar* Bar, FHealthBarAnimationState& State, float DeltaSeconds);
 	FHealthBarAnimationState PlayerHealthState;
 	FHealthBarAnimationState CpuHealthState;
+
+protected:
+	/** 受擊震動總秒數（healthbar-feedback，Week 15 課堂實作）。 */
+	UPROPERTY(EditDefaultsOnly, Category="Fighting UI|Health Feedback", meta=(ClampMin="0.01", Units="s"))
+	float HealthShakeSeconds = 0.25f;
+	/** 受擊震動初始振幅（UI 單位）。 */
+	UPROPERTY(EditDefaultsOnly, Category="Fighting UI|Health Feedback", meta=(ClampMin="0.0"))
+	float HealthShakeAmplitude = 8.0f;
+	/** 受擊震動頻率（Hz）。 */
+	UPROPERTY(EditDefaultsOnly, Category="Fighting UI|Health Feedback", meta=(ClampMin="0.0"))
+	float HealthShakeFrequency = 30.0f;
+	/** 低血量門檻：血量比例 > 此值時受擊震動、≤ 此值時改用警示材質（測驗頁規定 15%）。 */
+	UPROPERTY(EditDefaultsOnly, Category="Fighting UI|Health Feedback", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float LowHealthRatio = 0.15f;
+	/** 低血量時即時層改用的 UI 材質；未指定時改用紅色填色備援。 */
+	UPROPERTY(EditDefaultsOnly, Category="Fighting UI|Health Feedback")
+	TObjectPtr<UMaterialInterface> LowHealthFillMaterial;
+
+private:
 	/** 轉送點擊／鍵盤啟動；不讀比分或直接重設角色。 */
 	UFUNCTION()
 	void HandleRematchClicked();

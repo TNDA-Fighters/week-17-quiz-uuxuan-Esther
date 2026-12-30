@@ -14,6 +14,7 @@
 #include "FightingCharacter.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInterface.h"
 
 namespace
 {
@@ -191,6 +192,24 @@ void UFightingBattleHUD::ShowHealth(bool bPlayer, int32 Current, int32 Maximum, 
 	const float Percent = Maximum > 0 ? FMath::Clamp(static_cast<float>(Current) / Maximum, 0.0f, 1.0f) : 0.0f;
 	if (HealthBar) { HealthBar->SetPercent(Percent); }
 
+	// 血條回饋（healthbar-feedback）：只有「已初始化、非立即同步、比上次目標低」才算真的被打；
+	// 開場、回合重設、挑戰 1 半血同步都是 bImmediate，回血是上升，皆不震動。
+	const bool bDecrease = !bImmediate && State.bInitialized && Percent < State.TargetPercent - KINDA_SMALL_NUMBER;
+	const bool bLow = IsLowHealth(Percent, LowHealthRatio);
+	ApplyLowHealthStyle(HealthBar, State, bLow);
+	if (ShouldShakeHealthBar(bDecrease, Percent, LowHealthRatio))
+	{
+		// 新的受擊從頭再震。
+		State.ShakeElapsed = 0.0f;
+	}
+	else if (bLow && State.ShakeElapsed >= 0.0f)
+	{
+		// 進入警示後不再震動：立即停止並回到原位（測驗頁門檻 >15% 震動、≤15% 改材質，二擇一）。
+		State.ShakeElapsed = -1.0f;
+		if (HealthBar) { HealthBar->SetRenderTranslation(FVector2D::ZeroVector); }
+		if (DamageBar) { DamageBar->SetRenderTranslation(FVector2D::ZeroVector); }
+	}
+
 	if (bImmediate || !State.bInitialized || Percent > State.TargetPercent)
 	{
 		State.TargetPercent = Percent;
@@ -229,6 +248,8 @@ void UFightingBattleHUD::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
 	const float WorldDeltaSeconds = World && !World->IsPaused() ? World->GetDeltaSeconds() : 0.0f;
 	AdvanceDamageBar(PlayerDamageBar, PlayerHealthState, WorldDeltaSeconds);
 	AdvanceDamageBar(CpuDamageBar, CpuHealthState, WorldDeltaSeconds);
+	AdvanceHealthShake(PlayerHealthBar, PlayerDamageBar, PlayerHealthState, WorldDeltaSeconds);
+	AdvanceHealthShake(CpuHealthBar, CpuDamageBar, CpuHealthState, WorldDeltaSeconds);
 	// 命中分類頭頂標籤：擁有者 Pawn 是 1P，它的對手是 CPU（雙人模式為 2P）。
 	const AFightingCharacter* PlayerFighter = Cast<AFightingCharacter>(GetOwningPlayerPawn());
 	UpdateHitClassLabel(PlayerHitClassText, PlayerFighter);
@@ -268,6 +289,67 @@ void UFightingBattleHUD::UpdateHitClassLabel(UTextBlock* Label, const AFightingC
 		LabelSlot->SetPosition(ScreenPosition);
 	}
 	Label->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+bool UFightingBattleHUD::ShouldShakeHealthBar(bool bDecrease, float Percent, float LowRatio)
+{
+	return bDecrease && Percent > LowRatio;
+}
+
+bool UFightingBattleHUD::IsLowHealth(float Percent, float LowRatio)
+{
+	return Percent <= LowRatio;
+}
+
+float UFightingBattleHUD::EvaluateHealthShakeOffset(float Elapsed, float Duration, float Amplitude, float Frequency)
+{
+	if (Duration <= 0.0f || Elapsed < 0.0f || Elapsed >= Duration) { return 0.0f; }
+	// 線性衰減的正弦：t=0 從原位開始，到時長時振幅衰減為 0，回到原位不跳動。
+	return Amplitude * (1.0f - Elapsed / Duration) * FMath::Sin(2.0f * PI * Frequency * Elapsed);
+}
+
+void UFightingBattleHUD::ApplyLowHealthStyle(UProgressBar* Bar, FHealthBarAnimationState& State, bool bLow) const
+{
+	if (!Bar || State.bLowHealth == bLow) { return; }
+	if (!State.bSavedStyle)
+	{
+		// WBP 設定的原始樣式只保存一次，之後每次解除都還原同一份。
+		State.SavedStyle = Bar->GetWidgetStyle();
+		State.SavedFillColor = Bar->GetFillColorAndOpacity();
+		State.bSavedStyle = true;
+	}
+	State.bLowHealth = bLow;
+	if (!bLow)
+	{
+		Bar->SetWidgetStyle(State.SavedStyle);
+		Bar->SetFillColorAndOpacity(State.SavedFillColor);
+		return;
+	}
+	if (LowHealthFillMaterial)
+	{
+		// 材質自己決定紅色與脈動，填色改白色避免再被原本的青綠色染色。
+		FProgressBarStyle CriticalStyle = State.SavedStyle;
+		CriticalStyle.FillImage.SetResourceObject(LowHealthFillMaterial);
+		Bar->SetWidgetStyle(CriticalStyle);
+		Bar->SetFillColorAndOpacity(FLinearColor::White);
+	}
+	else
+	{
+		Bar->SetFillColorAndOpacity(FLinearColor(0.9f, 0.05f, 0.05f));
+	}
+}
+
+void UFightingBattleHUD::AdvanceHealthShake(UProgressBar* HealthBar, UProgressBar* DamageBar, FHealthBarAnimationState& State, float DeltaSeconds) const
+{
+	if (State.ShakeElapsed < 0.0f) { return; }
+	// DeltaSeconds 是 World 時間：暫停時為 0，震動停在當下位置。
+	State.ShakeElapsed += DeltaSeconds;
+	const float Offset = EvaluateHealthShakeOffset(State.ShakeElapsed, HealthShakeSeconds, HealthShakeAmplitude, HealthShakeFrequency);
+	if (State.ShakeElapsed >= HealthShakeSeconds) { State.ShakeElapsed = -1.0f; }
+	// 只改畫面位移（RenderTranslation），不影響 Canvas 版面；兩層一起移動，紅色延遲層不會露出錯位。
+	const FVector2D Translation(Offset, 0.0f);
+	if (HealthBar) { HealthBar->SetRenderTranslation(Translation); }
+	if (DamageBar) { DamageBar->SetRenderTranslation(Translation); }
 }
 
 void UFightingBattleHUD::AdvanceDamageBar(UProgressBar* Bar, FHealthBarAnimationState& State, float DeltaSeconds)

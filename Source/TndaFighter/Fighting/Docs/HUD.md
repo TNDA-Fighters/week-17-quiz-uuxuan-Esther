@@ -31,3 +31,12 @@ Controller Blueprint 的 Class Defaults > Fighting UI > Battle HUD Class 指向�
 三個既有按鈕的 click 由 Controller 在正式受理後播放；開啟訊息框另播 pop。按鈕的滑鼠與鍵盤路徑仍共用原生 OnClicked，模態遮擋或重入遭拒不播。音檔與 UI 專用音量／音高見[玩家控制](Player.md)與[共用 UI](../../UI/README.md)。
 
 [Week 15 規格](../../../../.scratch/week-15-battle-hud/spec.md)、[驗證紀錄](../../../../.scratch/week-15-battle-hud/verification.md)。
+
+## 血條受擊震動與低血量警示（第十七週實作測驗 healthbar-feedback）
+
+來源為 Week 15 課堂實作，測驗頁門檻：血量 > 15% 時受擊震動、≤ 15% 時改 UI 材質。`ShowHealth()` 只把「已初始化、非 `bImmediate`、比上次目標低」視為受擊；開場、回合重設、挑戰 1 半血同步與回血都不震動。
+
+- **震動**：`ShouldShakeHealthBar` 成立時從頭計時，`NativeTick` 以 World 時間推進（暫停為 0），即時層與延遲層一起 `SetRenderTranslation`，偏移 `A × (1 − t/T) × sin(2πft)`；預設 T = 0.25 秒、A = 8、f = 30 Hz，到時長回原位。
+- **警示**：每次 `ShowHealth` 以 `IsLowHealth` 更新（含立即同步）。進入時保存原 `WidgetStyle` 與 `FillColorAndOpacity`，即時層 `FillImage` 改為 `LowHealthFillMaterial`（`/Game/Fighting/UI/M_HealthBarCritical`，暗紅↔亮紅每秒約 1.5 次脈動）並把填色改白色；解除（挑戰 3 回血、下一回合補滿）時還原。材質未指定時改紅色填色備援。警示中受擊不震動。
+- **參數**：`HealthShakeSeconds`、`HealthShakeAmplitude`、`HealthShakeFrequency`、`LowHealthRatio`、`LowHealthFillMaterial` 在 `WBP_BattleHUD` Class Defaults（Fighting UI | Health Feedback）。
+- **測試**：`TndaFighter.Fighting.HUD.HealthFeedback`。
